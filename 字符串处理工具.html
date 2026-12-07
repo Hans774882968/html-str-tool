@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+  <title>文本字符串处理工具 - Quantum Rose</title>
+
+  <link
+    rel="preconnect"
+    href="https://fonts.googleapis.com"
+  >
+  <link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin
+  >
+  <link
+    href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@400;700&family=Space+Mono:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:is(.dark *));
+
+    :root {
+      --background: #fff0f8;
+      --foreground: #91185c;
+      --card: #fff7fc;
+      --card-foreground: #91185c;
+      --popover: #fff7fc;
+      --popover-foreground: #91185c;
+      --primary: #e6067a;
+      --primary-foreground: #ffffff;
+      --secondary: #ffd6ff;
+      --secondary-foreground: #91185c;
+      --muted: #ffe3f2;
+      --muted-foreground: #c04283;
+      --accent: #ffc1e3;
+      --accent-foreground: #91185c;
+      --destructive: #d13869;
+      --destructive-foreground: #ffffff;
+      --border: #ffc7e6;
+      --input: #ffd6ff;
+      --ring: #e6067a;
+      --chart-1: #e6067a;
+      --chart-2: #c44b97;
+      --chart-3: #9969b6;
+      --chart-4: #7371bf;
+      --chart-5: #5e84ff;
+      --sidebar: #ffedf6;
+      --sidebar-foreground: #91185c;
+      --sidebar-primary: #e6067a;
+      --sidebar-primary-foreground: #ffffff;
+      --sidebar-accent: #ffc1e3;
+      --sidebar-accent-foreground: #91185c;
+      --sidebar-border: #ffddf0;
+      --sidebar-ring: #e6067a;
+      --font-sans: Poppins, sans-serif;
+      --font-serif: Playfair Display, serif;
+      --font-mono: Space Mono, monospace;
+      --radius: 0.5rem;
+      --shadow-x: 0px;
+      --shadow-y: 3px;
+      --shadow-blur: 0px;
+      --shadow-spread: 0px;
+      --shadow-opacity: 0.18;
+      --shadow-color: hsl(330 70% 30% / 0.12);
+      --shadow-2xs: 0px 3px 0px 0px hsl(330 70% 30% / 0.09);
+      --shadow-xs: 0px 3px 0px 0px hsl(330 70% 30% / 0.09);
+      --shadow-sm: 0px 3px 0px 0px hsl(330 70% 30% / 0.18), 0px 1px 2px -1px hsl(330 70% 30% / 0.18);
+      --shadow: 0px 3px 0px 0px hsl(330 70% 30% / 0.18), 0px 1px 2px -1px hsl(330 70% 30% / 0.18);
+      --shadow-md: 0px 3px 0px 0px hsl(330 70% 30% / 0.18), 0px 2px 4px -1px hsl(330 70% 30% / 0.18);
+      --shadow-lg: 0px 3px 0px 0px hsl(330 70% 30% / 0.18), 0px 4px 6px -1px hsl(330 70% 30% / 0.18);
+      --shadow-xl: 0px 3px 0px 0px hsl(330 70% 30% / 0.18), 0px 8px 10px -1px hsl(330 70% 30% / 0.18);
+      --shadow-2xl: 0px 3px 0px 0px hsl(330 70% 30% / 0.45);
+      --tracking-normal: 0em;
+      --spacing: 0.25rem;
+    }
+
+    .dark {
+      --background: #1a0922;
+      --foreground: #ffb3ff;
+      --card: #2a1435;
+      --card-foreground: #ffb3ff;
+      --popover: #2a1435;
+      --popover-foreground: #ffb3ff;
+      --primary: #ff6bef;
+      --primary-foreground: #180518;
+      --secondary: #46204f;
+      --secondary-foreground: #ffb3ff;
+      --muted: #331941;
+      --muted-foreground: #d67ad6;
+      --accent: #5a1f5d;
+      --accent-foreground: #ffb3ff;
+      --destructive: #ff2876;
+      --destructive-foreground: #f9f9f9;
+      --border: #4a1b5f;
+      --input: #46204f;
+      --ring: #ff6bef;
+      --chart-1: #ff6bef;
+      --chart-2: #c359e3;
+      --chart-3: #9161ff;
+      --chart-4: #6f73e2;
+      --chart-5: #547aff;
+      --sidebar: #1c0d25;
+      --sidebar-foreground: #ffb3ff;
+      --sidebar-primary: #ff6bef;
+      --sidebar-primary-foreground: #180518;
+      --sidebar-accent: #5a1f5d;
+      --sidebar-accent-foreground: #ffb3ff;
+      --sidebar-border: #4a1b5f;
+      --sidebar-ring: #ff6bef;
+      --font-sans: Quicksand, sans-serif;
+      --font-serif: Playfair Display, serif;
+      --font-mono: Space Mono, monospace;
+      --radius: 0.5rem;
+      --shadow-x: 0px;
+      --shadow-y: 3px;
+      --shadow-blur: 0px;
+      --shadow-spread: 0px;
+      --shadow-opacity: 0.18;
+      --shadow-color: hsl(300 80% 50% / 0.25);
+      --shadow-2xs: 0px 3px 0px 0px hsl(300 80% 50% / 0.09);
+      --shadow-xs: 0px 3px 0px 0px hsl(300 80% 50% / 0.09);
+      --shadow-sm: 0px 3px 0px 0px hsl(300 80% 50% / 0.18), 0px 1px 2px -1px hsl(300 80% 50% / 0.18);
+      --shadow: 0px 3px 0px 0px hsl(300 80% 50% / 0.18), 0px 1px 2px -1px hsl(300 80% 50% / 0.18);
+      --shadow-md: 0px 3px 0px 0px hsl(300 80% 50% / 0.18), 0px 2px 4px -1px hsl(300 80% 50% / 0.18);
+      --shadow-lg: 0px 3px 0px 0px hsl(300 80% 50% / 0.18), 0px 4px 6px -1px hsl(300 80% 50% / 0.18);
+      --shadow-xl: 0px 3px 0px 0px hsl(300 80% 50% / 0.18), 0px 8px 10px -1px hsl(300 80% 50% / 0.18);
+      --shadow-2xl: 0px 3px 0px 0px hsl(300 80% 50% / 0.45);
+    }
+
+    @theme inline {
+      --color-background: var(--background);
+      --color-foreground: var(--foreground);
+      --color-card: var(--card);
+      --color-card-foreground: var(--card-foreground);
+      --color-popover: var(--popover);
+      --color-popover-foreground: var(--popover-foreground);
+      --color-primary: var(--primary);
+      --color-primary-foreground: var(--primary-foreground);
+      --color-secondary: var(--secondary);
+      --color-secondary-foreground: var(--secondary-foreground);
+      --color-muted: var(--muted);
+      --color-muted-foreground: var(--muted-foreground);
+      --color-accent: var(--accent);
+      --color-accent-foreground: var(--accent-foreground);
+      --color-destructive: var(--destructive);
+      --color-destructive-foreground: var(--destructive-foreground);
+      --color-border: var(--border);
+      --color-input: var(--input);
+      --color-ring: var(--ring);
+      --color-chart-1: var(--chart-1);
+      --color-chart-2: var(--chart-2);
+      --color-chart-3: var(--chart-3);
+      --color-chart-4: var(--chart-4);
+      --color-chart-5: var(--chart-5);
+      --color-sidebar: var(--sidebar);
+      --color-sidebar-foreground: var(--sidebar-foreground);
+      --color-sidebar-primary: var(--sidebar-primary);
+      --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+      --color-sidebar-accent: var(--sidebar-accent);
+      --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+      --color-sidebar-border: var(--sidebar-border);
+      --color-sidebar-ring: var(--sidebar-ring);
+
+      --font-sans: var(--font-sans);
+      --font-mono: var(--font-mono);
+      --font-serif: var(--font-serif);
+
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --radius-xl: calc(var(--radius) + 4px);
+
+      --shadow-2xs: var(--shadow-2xs);
+      --shadow-xs: var(--shadow-xs);
+      --shadow-sm: var(--shadow-sm);
+      --shadow: var(--shadow);
+      --shadow-md: var(--shadow-md);
+      --shadow-lg: var(--shadow-lg);
+      --shadow-xl: var(--shadow-xl);
+      --shadow-2xl: var(--shadow-2xl);
+    }
+
+    @layer base {
+      * {
+        @apply border-border outline-ring/50;
+      }
+      body {
+        @apply bg-background text-foreground;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-background text-foreground p-4 md:p-8 font-sans min-h-screen transition-colors duration-300">
+
+  <div
+    id="app"
+    class="max-w-5xl mx-auto bg-card text-card-foreground p-5 md:p-8 rounded-xl shadow-lg border border-border"
+  >
+    <h1 class="text-2xl md:text-3xl font-bold mb-6 text-primary font-serif tracking-tight">
+      ✨ 文本字符串处理工具
+    </h1>
+
+    <!-- 模式切换 -->
+    <div class="flex gap-1 mb-8 p-1 bg-muted rounded-lg border border-border w-fit">
+      <button
+        @click="mode = 'batch'"
+        class="px-4 py-2 rounded-md text-sm font-medium transition-all"
+        :class="mode === 'batch' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+      >
+        📁 目录批量处理
+      </button>
+      <button
+        @click="mode = 'single'"
+        class="px-4 py-2 rounded-md text-sm font-medium transition-all"
+        :class="mode === 'single' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+      >
+        📄 单文件处理
+      </button>
+    </div>
+
+    <!-- ============ 模式一：目录批量处理 ============ -->
+    <div v-show="mode === 'batch'">
+      <div class="mb-8 p-5 bg-muted rounded-lg border border-border">
+        <button
+          @click="selectDirectory"
+          class="px-5 py-2.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all shadow-sm font-medium"
+        >
+          1. 选择 Obsidian 仓库目录
+        </button>
+        <p
+          class="mt-3 text-sm text-muted-foreground"
+          v-if="dirHandle"
+        >
+          已授权目录: <span class="font-mono font-bold text-foreground bg-accent px-2 py-0.5 rounded">{{ dirHandle.name }}</span>
+          <span class="ml-2">(共找到 <span class="font-bold text-primary">{{ files.length }}</span> 个 Markdown 文件)</span>
+        </p>
+      </div>
+
+      <div class="mb-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-medium mb-2 text-foreground">
+            正则表达式 <span class="text-xs text-muted-foreground font-normal">(每行一条规则，串行执行)</span>
+          </label>
+          <textarea
+            v-model="regexStr"
+            rows="4"
+            placeholder="例如：&#10;#tag&#10;\[\[(.+?)\]\]"
+            class="w-full px-4 py-2.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-sm placeholder:text-muted-foreground/50 transition-shadow resize-y overflow-y-auto"
+          ></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-2 text-foreground">
+            替换为 <span class="text-xs text-muted-foreground font-normal">(与正则一一对应，支持 \n \t 转义)</span>
+          </label>
+          <textarea
+            v-model="replacement"
+            rows="4"
+            placeholder="例如：&#10;#new-tag&#10;[[$1]]&#10;支持 \n 换行、\t 制表符"
+            class="w-full px-4 py-2.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-sm placeholder:text-muted-foreground/50 transition-shadow resize-y overflow-y-auto"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 mb-8">
+        <button
+          @click="previewChanges"
+          :disabled="!dirHandle"
+          class="px-5 py-2.5 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm font-medium"
+        >
+          预览修改 (Dry Run)
+        </button>
+        <button
+          @click="applyChanges"
+          :disabled="!dirHandle || previews.length === 0"
+          class="px-5 py-2.5 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm font-medium"
+        >
+          确认并写入原文件
+        </button>
+      </div>
+
+      <div
+        v-if="previews.length > 0"
+        class="border border-border rounded-lg p-5 bg-muted/30 max-h-[32rem] overflow-y-auto"
+      >
+        <h3 class="font-bold mb-4 text-lg text-foreground">
+          修改预览 <span class="text-sm font-normal text-muted-foreground">(共 {{ previews.length }} 个文件将被修改)</span>
+        </h3>
+        <div
+          v-for="p in previews"
+          :key="p.path"
+          class="mb-5 border-b border-border pb-4 last:border-b-0 last:pb-0"
+        >
+          <p
+            class="text-sm font-mono text-primary mb-2 truncate"
+            :title="p.path"
+          >📄 {{ p.path }}</p>
+          <div
+            v-if="p.matchCounts && p.matchCounts.length > 0"
+            class="mb-2 flex flex-wrap gap-2"
+          >
+            <span
+              v-for="(count, idx) in p.matchCounts"
+              :key="idx"
+              class="text-xs px-2 py-0.5 bg-accent text-accent-foreground rounded"
+            >
+              规则{{ idx + 1 }}: {{ count }}处
+            </span>
+          </div>
+          <pre class="text-xs bg-card p-3 rounded-md border border-border text-foreground whitespace-pre-wrap font-mono leading-relaxed shadow-inner">{{ p.newContent }}</pre>
+        </div>
+      </div>
+
+      <p
+        v-if="message"
+        class="mt-6 text-sm font-bold p-3 rounded-md"
+        :class="messageType === 'success' ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'"
+      >
+        {{ message }}
+      </p>
+    </div>
+
+    <!-- ============ 模式二：单文件处理 ============ -->
+    <div v-show="mode === 'single'">
+      <div
+        @dragover.prevent="isDragging = true"
+        @dragenter.prevent="isDragging = true"
+        @dragleave.prevent="isDragging = false"
+        @drop.prevent="onDrop"
+        @click="pickSingleFile"
+        class="mb-6 p-8 rounded-lg border-2 border-dashed cursor-pointer text-center transition-all"
+        :class="isDragging ? 'border-primary bg-accent/60 scale-[1.01]' : 'border-border bg-muted hover:bg-accent/30'"
+      >
+        <p class="text-3xl mb-2">📥</p>
+        <p class="font-medium text-foreground">把文本文件拖到这里，或点击选择文件</p>
+        <p class="mt-1 text-xs text-muted-foreground">支持 .md / .txt / .json / .csv / .log 等任意纯文本文件</p>
+      </div>
+
+      <div
+        v-if="singleFile"
+        class="mb-8 p-4 bg-muted rounded-lg border border-border flex flex-wrap items-center gap-x-4 gap-y-2"
+      >
+        <span class="font-mono font-bold text-foreground bg-accent px-2 py-0.5 rounded break-all">{{ singleFile.name }}</span>
+        <span class="text-xs text-muted-foreground">{{ singleFile.lineCount }} 行 · {{ formatSize(singleFile.size) }}</span>
+        <span
+          class="text-xs px-2 py-0.5 rounded-full font-medium"
+          :class="singleFile.handle ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/15 text-destructive'"
+        >
+          {{ singleFile.handle ? '可直接写回原文件' : '只读模式（将下载副本）' }}
+        </span>
+        <button
+          @click="resetSingle"
+          class="ml-auto text-xs text-muted-foreground hover:text-destructive underline transition-colors"
+        >
+          清除
+        </button>
+      </div>
+
+      <div class="mb-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-medium mb-2 text-foreground">
+            正则表达式 <span class="text-xs text-muted-foreground font-normal">(每行一条规则，实时预览)</span>
+          </label>
+          <textarea
+            v-model="regexStr"
+            rows="4"
+            placeholder="例如：&#10;#tag&#10;\[\[(.+?)\]\]"
+            class="w-full px-4 py-2.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-sm placeholder:text-muted-foreground/50 transition-shadow resize-y overflow-y-auto"
+          ></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-2 text-foreground">
+            替换为 <span class="text-xs text-muted-foreground font-normal">(与正则一一对应，支持 \n \t 转义)</span>
+          </label>
+          <textarea
+            v-model="replacement"
+            rows="4"
+            placeholder="例如：&#10;#new-tag&#10;[[$1]]&#10;支持 \n 换行、\t 制表符"
+            class="w-full px-4 py-2.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-sm placeholder:text-muted-foreground/50 transition-shadow resize-y overflow-y-auto"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 mb-6">
+        <button
+          @click="applySingle"
+          :disabled="!singlePreview || !singlePreview.changed || isWriting"
+          class="px-5 py-2.5 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm font-medium"
+        >
+          {{ isWriting ? '写入中…' : (singleFile && singleFile.handle ? '确认并写入原文件' : '下载修改后的副本') }}
+        </button>
+        <span
+          v-if="singlePreview && singlePreview.changed"
+          class="self-center text-xs text-muted-foreground"
+        >
+          已实时预览，可直接写入
+        </span>
+      </div>
+
+      <div
+        v-if="singlePreview"
+        class="border border-border rounded-lg bg-muted/30 overflow-hidden"
+      >
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 border-b border-border bg-card">
+          <h3 class="font-bold text-foreground">修改前后差异</h3>
+          <span class="text-xs font-mono text-destructive">- {{ singlePreview.delCount }} 行</span>
+          <span class="text-xs font-mono text-chart-5">+ {{ singlePreview.addCount }} 行</span>
+          <div
+            v-if="singlePreview.matchCounts && singlePreview.matchCounts.length > 0"
+            class="flex flex-wrap gap-2"
+          >
+            <span
+              v-for="(count, idx) in singlePreview.matchCounts"
+              :key="idx"
+              class="text-xs px-2 py-0.5 bg-accent text-accent-foreground rounded"
+            >
+              规则{{ idx + 1 }}: {{ count }}处
+            </span>
+          </div>
+          <label class="ml-auto flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+            <input
+              type="checkbox"
+              v-model="onlyDiff"
+              class="accent-[var(--primary)] w-3.5 h-3.5"
+            >
+            仅显示差异（上下文 2 行）
+          </label>
+        </div>
+
+        <div
+          v-if="!singlePreview.changed"
+          class="p-5 text-sm text-muted-foreground"
+        >
+          没有匹配到任何内容，文件无需修改。
+        </div>
+
+        <div
+          v-else
+          class="max-h-[32rem] overflow-auto font-mono text-xs leading-relaxed"
+        >
+          <div
+            v-for="(row, idx) in visibleRows"
+            :key="idx"
+          >
+            <div
+              v-if="row.type === 'gap'"
+              class="px-4 py-1 text-center text-muted-foreground/70 bg-muted/60 border-y border-border"
+            >
+              ⋯ 省略 {{ row.count }} 行未修改内容 ⋯
+            </div>
+            <div
+              v-else
+              class="flex items-start"
+              :class="{
+                'bg-destructive/12 text-destructive': row.type === 'del',
+                'bg-chart-5/12 text-chart-5': row.type === 'add',
+                'text-muted-foreground': row.type === 'ctx'
+              }"
+            >
+              <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60">{{ row.oldNo ?? '' }}</span>
+              <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60">{{ row.newNo ?? '' }}</span>
+              <span class="w-5 shrink-0 text-center select-none font-bold">{{ row.type === 'del' ? '-' : (row.type === 'add' ? '+' : '') }}</span>
+              <span class="px-2 whitespace-pre-wrap break-all flex-1">{{ row.text || ' ' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p
+        v-if="singleMessage"
+        class="mt-6 text-sm font-bold p-3 rounded-md"
+        :class="singleMessageType === 'success' ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'"
+      >
+        {{ singleMessage }}
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, computed, watch } = Vue;
+
+    /* ---------- 零依赖行级 Diff ---------- */
+    function diffLines(oldText, newText) {
+      const a = oldText.split('\n');
+      const b = newText.split('\n');
+      const rows = [];
+
+      let start = 0;
+      while (start < a.length && start < b.length && a[start] === b[start]) start++;
+      let endA = a.length, endB = b.length;
+      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+
+      for (let i = 0; i < start; i++) {
+        rows.push({ type: 'ctx', oldNo: i + 1, newNo: i + 1, text: a[i] });
+      }
+
+      const midA = a.slice(start, endA);
+      const midB = b.slice(start, endB);
+      const n = midA.length, m = midB.length;
+
+      if (n && m && n * m <= 4e6) {
+        const w = m + 1;
+        const dp = new Uint32Array((n + 1) * w);
+        for (let i = n - 1; i >= 0; i--) {
+          for (let j = m - 1; j >= 0; j--) {
+            dp[i * w + j] = midA[i] === midB[j]
+              ? dp[(i + 1) * w + j + 1] + 1
+              : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+          }
+        }
+        let i = 0, j = 0;
+        while (i < n && j < m) {
+          if (midA[i] === midB[j]) {
+            rows.push({ type: 'ctx', oldNo: start + i + 1, newNo: start + j + 1, text: midA[i] });
+            i++; j++;
+          } else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) {
+            rows.push({ type: 'del', oldNo: start + i + 1, newNo: null, text: midA[i] });
+            i++;
+          } else {
+            rows.push({ type: 'add', oldNo: null, newNo: start + j + 1, text: midB[j] });
+            j++;
+          }
+        }
+        while (i < n) { rows.push({ type: 'del', oldNo: start + i + 1, newNo: null, text: midA[i] }); i++; }
+        while (j < m) { rows.push({ type: 'add', oldNo: null, newNo: start + j + 1, text: midB[j] }); j++; }
+      } else {
+        midA.forEach((t, k) => rows.push({ type: 'del', oldNo: start + k + 1, newNo: null, text: t }));
+        midB.forEach((t, k) => rows.push({ type: 'add', oldNo: null, newNo: start + k + 1, text: t }));
+      }
+
+      for (let k = 0; k < a.length - endA; k++) {
+        rows.push({ type: 'ctx', oldNo: endA + k + 1, newNo: endB + k + 1, text: a[endA + k] });
+      }
+      return rows;
+    }
+
+    /* ---------- 解析转义序列：\n \t \r \\ ---------- */
+    function parseEscapes(str) {
+      return str
+        .replace(/\\n/g, '\n')
+        .replace(/\\t/g, '\t')
+        .replace(/\\r/g, '\r')
+        .replace(/\\\\/g, '\\');
+    }
+
+    /* ---------- 多规则串行执行 ---------- */
+    function applyRules(content, regexStr, replacement) {
+      const regexLines = regexStr.split('\n');
+      const replacementLines = replacement.split('\n');
+
+      if (regexLines.length === 0) {
+        return { result: content, matchCounts: [] };
+      }
+
+      let result = content;
+      const matchCounts = [];
+
+      for (let i = 0; i < regexLines.length; i++) {
+        const regexLine = regexLines[i];
+        const repl = i < replacementLines.length ? replacementLines[i] : '';
+
+        // 解析转义序列
+        const parsedRepl = parseEscapes(repl);
+
+        let regex;
+        try {
+          regex = new RegExp(regexLine, 'g');
+        } catch (e) {
+          throw new Error(`第 ${i + 1} 行正则语法错误: ${e.message}`);
+        }
+
+        const matches = result.match(regex) || [];
+        matchCounts.push(matches.length);
+        result = result.replace(regex, parsedRepl);
+      }
+
+      return { result, matchCounts };
+    }
+
+    createApp({
+      setup() {
+        const mode = ref('batch');
+
+        const regexStr = ref('');
+        const replacement = ref('');
+
+        /* ================= 模式一：目录批量处理 ================= */
+        const dirHandle = ref(null);
+        const files = ref([]);
+        const previews = ref([]);
+        const message = ref('');
+        const messageType = ref('success');
+
+        async function selectDirectory() {
+          try {
+            dirHandle.value = await window.showDirectoryPicker({ mode: 'readwrite' });
+            files.value = [];
+            await readDirectory(dirHandle.value, '');
+            message.value = `成功加载 ${files.value.length} 个文件。`;
+            messageType.value = 'success';
+          } catch (err) {
+            if (err.name !== 'AbortError') console.error(err);
+          }
+        }
+
+        async function readDirectory(handle, path) {
+          for await (const entry of handle.values()) {
+            const currentPath = path ? `${path}/${entry.name}` : entry.name;
+            if (entry.kind === 'file' && entry.name.endsWith('.md')) {
+              files.value.push({ handle: entry, path: currentPath });
+            } else if (entry.kind === 'directory') {
+              await readDirectory(entry, currentPath);
+            }
+          }
+        }
+
+        async function previewChanges() {
+          if (!regexStr.value) {
+            message.value = '请填写正则表达式。';
+            messageType.value = 'error';
+            return;
+          }
+          previews.value = [];
+
+          for (const file of files.value) {
+            const originalFile = await file.handle.getFile();
+            const content = await originalFile.text();
+
+            try {
+              const { result: newContent, matchCounts } = applyRules(content, regexStr.value, replacement.value);
+
+              if (newContent !== content) {
+                previews.value.push({
+                  path: file.path,
+                  handle: file.handle,
+                  originalContent: content,
+                  newContent: newContent,
+                  matchCounts: matchCounts
+                });
+              }
+            } catch (e) {
+              message.value = e.message;
+              messageType.value = 'error';
+              return;
+            }
+          }
+
+          message.value = `预览完成，发现 ${previews.value.length} 个文件需要修改。`;
+          messageType.value = 'success';
+        }
+
+        async function applyChanges() {
+          let successCount = 0;
+          for (const p of previews.value) {
+            try {
+              const writable = await p.handle.createWritable();
+              await writable.write(p.newContent);
+              await writable.close();
+              successCount++;
+            } catch (err) {
+              console.error(`写入 ${p.path} 失败:`, err);
+            }
+          }
+          message.value = `成功写入 ${successCount} 个文件！`;
+          messageType.value = 'success';
+          previews.value = [];
+        }
+
+        /* ================= 模式二：单文件处理 ================= */
+        const isDragging = ref(false);
+        const singleFile = ref(null);
+        const singlePreview = ref(null);
+        const singleMessage = ref('');
+        const singleMessageType = ref('success');
+        const onlyDiff = ref(true);
+        const isWriting = ref(false);
+
+        function setSingleMsg(text, type = 'success') {
+          singleMessage.value = text;
+          singleMessageType.value = type;
+        }
+
+        function formatSize(bytes) {
+          if (bytes < 1024) return bytes + ' B';
+          if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+          return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+        }
+
+        async function loadSingleFile(handle, file) {
+          const f = file || (handle ? await handle.getFile() : null);
+          if (!f) throw new Error('无法读取文件');
+          const content = await f.text();
+          if (content.includes('\u0000')) {
+            setSingleMsg('这看起来是二进制文件，已拒绝载入。请选择纯文本文件。', 'error');
+            return;
+          }
+          singleFile.value = {
+            name: f.name,
+            size: f.size,
+            handle: handle || null,
+            file: f,
+            content,
+            lineCount: content.split('\n').length
+          };
+          singlePreview.value = null;
+          setSingleMsg(
+            handle
+              ? `已载入「${f.name}」，可直接写回原文件。`
+              : `已载入「${f.name}」，但当前浏览器不支持拖拽写回，修改结果将以副本下载。`,
+            handle ? 'success' : 'error'
+          );
+
+          // 【修复1】如果已经有正则规则，立即触发预览
+          if (regexStr.value) {
+            setTimeout(() => previewSingle(), 50);
+          }
+        }
+
+        async function onDrop(e) {
+          isDragging.value = false;
+          const items = Array.from(e.dataTransfer.items || []);
+          const item = items.find(it => it.kind === 'file');
+          if (!item) {
+            const f = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (f) { try { await loadSingleFile(null, f); } catch (err) { setSingleMsg(err.message, 'error'); } }
+            return;
+          }
+
+          const handlePromise = (typeof item.getAsFileSystemHandle === 'function')
+            ? item.getAsFileSystemHandle()
+            : null;
+          const fallbackFile = item.getAsFile();
+
+          try {
+            const handle = handlePromise ? await handlePromise : null;
+            if (handle && handle.kind === 'directory') {
+              setSingleMsg('拖入的是文件夹，请切换到「目录批量处理」模式。', 'error');
+              return;
+            }
+            await loadSingleFile(handle, fallbackFile);
+          } catch (err) {
+            console.error(err);
+            try { await loadSingleFile(null, fallbackFile); }
+            catch (e2) { setSingleMsg('读取文件失败：' + err.message, 'error'); }
+          }
+        }
+
+        async function pickSingleFile() {
+          if (!window.showOpenFilePicker) {
+            setSingleMsg('当前浏览器不支持文件选择器，请使用 Chrome / Edge。', 'error');
+            return;
+          }
+          try {
+            const [handle] = await window.showOpenFilePicker({ multiple: false });
+            await loadSingleFile(handle, null);
+          } catch (err) {
+            if (err.name !== 'AbortError') setSingleMsg('打开文件失败：' + err.message, 'error');
+          }
+        }
+
+        function resetSingle() {
+          singleFile.value = null;
+          singlePreview.value = null;
+          singleMessage.value = '';
+        }
+
+        async function previewSingle() {
+          if (!singleFile.value) return;
+          if (!regexStr.value) {
+            singlePreview.value = null;
+            return;
+          }
+
+          try {
+            const fresh = singleFile.value.handle
+              ? await singleFile.value.handle.getFile()
+              : singleFile.value.file;
+            const content = await fresh.text();
+            singleFile.value.content = content;
+            singleFile.value.size = fresh.size;
+            singleFile.value.lineCount = content.split('\n').length;
+
+            const { result: newContent, matchCounts } = applyRules(content, regexStr.value, replacement.value);
+            const changed = newContent !== content;
+            const rows = changed ? diffLines(content, newContent) : [];
+
+            singlePreview.value = {
+              newContent,
+              rows,
+              changed,
+              matchCounts,
+              addCount: rows.filter(r => r.type === 'add').length,
+              delCount: rows.filter(r => r.type === 'del').length
+            };
+
+            if (changed) {
+              setSingleMsg('预览已更新，请确认差异后再写入。', 'success');
+            } else {
+              setSingleMsg('没有匹配到任何内容，文件无需修改。', 'success');
+            }
+          } catch (err) {
+            singlePreview.value = null;
+            setSingleMsg(err.message, 'error');
+          }
+        }
+
+        const visibleRows = computed(() => {
+          const pv = singlePreview.value;
+          if (!pv) return [];
+          if (!onlyDiff.value) return pv.rows;
+
+          const CTX = 2;
+          const keep = new Set();
+          pv.rows.forEach((r, i) => {
+            if (r.type !== 'ctx') {
+              for (let k = Math.max(0, i - CTX); k <= Math.min(pv.rows.length - 1, i + CTX); k++) keep.add(k);
+            }
+          });
+
+          const out = [];
+          let gap = 0;
+          pv.rows.forEach((r, i) => {
+            if (keep.has(i)) {
+              if (gap > 0) { out.push({ type: 'gap', count: gap }); gap = 0; }
+              out.push(r);
+            } else {
+              gap++;
+            }
+          });
+          if (gap > 0) out.push({ type: 'gap', count: gap });
+          return out;
+        });
+
+        async function applySingle() {
+          const pv = singlePreview.value;
+          const sf = singleFile.value;
+          if (!pv || !pv.changed || !sf) return;
+
+          if (!sf.handle) {
+            const blob = new Blob([pv.newContent], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = sf.name;
+            a.click();
+            URL.revokeObjectURL(url);
+            setSingleMsg('已下载修改后的副本（原文件未被改动）。', 'success');
+            return;
+          }
+
+          isWriting.value = true;
+          try {
+            const opts = { mode: 'readwrite' };
+            let perm = sf.handle.queryPermission ? await sf.handle.queryPermission(opts) : 'granted';
+            if (perm !== 'granted') {
+              perm = await sf.handle.requestPermission(opts);
+            }
+            if (perm !== 'granted') throw new Error('未获得写入授权');
+
+            const writable = await sf.handle.createWritable();
+            await writable.write(pv.newContent);
+            await writable.close();
+
+            const fresh = await sf.handle.getFile();
+            sf.content = await fresh.text();
+            sf.size = fresh.size;
+            sf.lineCount = sf.content.split('\n').length;
+            singlePreview.value = null;
+            setSingleMsg(`✅ 已成功写入「${sf.name}」。`, 'success');
+          } catch (err) {
+            console.error(err);
+            setSingleMsg('写入失败：' + err.message, 'error');
+          } finally {
+            isWriting.value = false;
+          }
+        }
+
+        /* ================= 【修复1】实时预览（监听 singleFile 变化） ================= */
+        let debounceTimer = null;
+        watch([regexStr, replacement, singleFile, mode], () => {
+          if (mode.value !== 'single' || !singleFile.value) return;
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            previewSingle();
+          }, 400);
+        });
+
+        return {
+          mode,
+          regexStr, replacement,
+          dirHandle, files, previews, message, messageType,
+          selectDirectory, previewChanges, applyChanges,
+          isDragging, singleFile, singlePreview, singleMessage, singleMessageType,
+          onlyDiff, isWriting, visibleRows,
+          onDrop, pickSingleFile, resetSingle, previewSingle, applySingle, formatSize
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+
+</html>

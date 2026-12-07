@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Obsidian 字符串处理工具</title>
+  <!-- 引入 Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+
+<body class="bg-gray-100 text-gray-800 p-8 font-sans">
+
+  <div
+    id="app"
+    class="max-w-4xl mx-auto bg-white p-6 rounded-lg shadow-md"
+  >
+    <h1 class="text-2xl font-bold mb-6 text-blue-600">Obsidian 批量字符串处理工具</h1>
+
+    <!-- 1. 目录选择 -->
+    <div class="mb-6 p-4 bg-blue-50 rounded border border-blue-200">
+      <button
+        @click="selectDirectory"
+        class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition"
+      >
+        1. 选择 Obsidian 仓库目录
+      </button>
+      <p
+        class="mt-2 text-sm text-gray-600"
+        v-if="dirHandle"
+      >
+        已授权目录: <span class="font-mono font-bold">{{ dirHandle.name }}</span>
+        (共找到 {{ files.length }} 个 Markdown 文件)
+      </p>
+    </div>
+
+    <!-- 2. 规则配置 -->
+    <div class="mb-6 grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">正则表达式 (Regex)</label>
+        <input
+          v-model="regexStr"
+          type="text"
+          placeholder="例如: #tag"
+          class="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+        >
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">替换为 (Replacement)</label>
+        <input
+          v-model="replacement"
+          type="text"
+          placeholder="例如: #new-tag"
+          class="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+        >
+      </div>
+    </div>
+
+    <!-- 3. 操作按钮 -->
+    <div class="flex gap-4 mb-6">
+      <button
+        @click="previewChanges"
+        :disabled="!dirHandle"
+        class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 disabled:bg-gray-300 transition"
+      >
+        预览修改 (Dry Run)
+      </button>
+      <button
+        @click="applyChanges"
+        :disabled="!dirHandle || previews.length === 0"
+        class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 disabled:bg-gray-300 transition"
+      >
+        确认并写入原文件
+      </button>
+    </div>
+
+    <!-- 4. 预览结果展示 -->
+    <div
+      v-if="previews.length > 0"
+      class="border rounded p-4 bg-gray-50 max-h-96 overflow-y-auto"
+    >
+      <h3 class="font-bold mb-2">修改预览 (共 {{ previews.length }} 个文件将被修改):</h3>
+      <div
+        v-for="p in previews"
+        :key="p.path"
+        class="mb-4 border-b pb-2 last:border-b-0"
+      >
+        <p class="text-sm font-mono text-blue-600 mb-1">{{ p.path }}</p>
+        <pre class="text-xs bg-white p-2 rounded border text-gray-700 whitespace-pre-wrap">{{ p.diff }}</pre>
+      </div>
+    </div>
+
+    <p
+      v-if="message"
+      class="mt-4 text-sm font-bold"
+      :class="messageType === 'success' ? 'text-green-600' : 'text-red-600'"
+    >
+      {{ message }}
+    </p>
+  </div>
+
+  <script>
+    const { createApp, ref } = Vue;
+
+    createApp({
+      setup() {
+        const dirHandle = ref(null);
+        const files = ref([]); // 存储 { handle, path }
+        const regexStr = ref('');
+        const replacement = ref('');
+        const previews = ref([]);
+        const message = ref('');
+        const messageType = ref('success');
+
+        // 1. 选择目录并递归获取所有 md 文件
+        async function selectDirectory() {
+          try {
+            // 核心 API：唤起系统目录选择器，获取读写权限
+            dirHandle.value = await window.showDirectoryPicker({ mode: 'readwrite' });
+            files.value = [];
+            await readDirectory(dirHandle.value, '');
+            message.value = `成功加载 ${files.value.length} 个文件。`;
+            messageType.value = 'success';
+          } catch (err) {
+            if (err.name !== 'AbortError') console.error(err);
+          }
+        }
+
+        async function readDirectory(handle, path) {
+          for await (const entry of handle.values()) {
+            const currentPath = path ? `${path}/${entry.name}` : entry.name;
+            if (entry.kind === 'file' && entry.name.endsWith('.md')) {
+              files.value.push({ handle: entry, path: currentPath });
+            } else if (entry.kind === 'directory') {
+              await readDirectory(entry, currentPath);
+            }
+          }
+        }
+
+        // 2. 预览修改
+        async function previewChanges() {
+          if (!regexStr.value) return;
+          previews.value = [];
+          let regex;
+          try {
+            // 简单处理，实际可能需要支持 flags 如 /g, /i
+            regex = new RegExp(regexStr.value, 'g');
+          } catch (e) {
+            message.value = '正则表达式语法错误！';
+            messageType.value = 'error';
+            return;
+          }
+
+          for (const file of files.value) {
+            const originalFile = await file.handle.getFile();
+            const content = await originalFile.text();
+
+            if (regex.test(content)) {
+              regex.lastIndex = 0; // 重置正则状态
+              const newContent = content.replace(regex, replacement.value);
+              // 生成简单的 Diff 预览（这里只展示修改后的片段，实际可引入 diff 库）
+              previews.value.push({
+                path: file.path,
+                handle: file.handle,
+                originalContent: content,
+                newContent: newContent
+              });
+            }
+          }
+          message.value = `预览完成，发现 ${previews.value.length} 个文件需要修改。`;
+        }
+
+        // 3. 写入原文件
+        async function applyChanges() {
+          let successCount = 0;
+          for (const p of previews.value) {
+            try {
+              // 核心 API：创建可写流，直接覆盖原文件
+              const writable = await p.handle.createWritable();
+              await writable.write(p.newContent);
+              await writable.close();
+              successCount++;
+            } catch (err) {
+              console.error(`写入 ${p.path} 失败:`, err);
+            }
+          }
+          message.value = `成功写入 ${successCount} 个文件！`;
+          messageType.value = 'success';
+          previews.value = []; // 清空预览
+        }
+
+        return {
+          dirHandle, files, regexStr, replacement, previews, message, messageType,
+          selectDirectory, previewChanges, applyChanges
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+
+</html>
