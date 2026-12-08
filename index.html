@@ -235,7 +235,7 @@
 
     <!-- ============ 模式一：目录批量处理 ============ -->
     <div v-show="mode === 'batch'">
-      <!-- 1. 目录选择 -->
+      <!-- 1. 目录选择（支持拖拽） -->
       <div class="mb-6">
         <div
           @dragover.prevent="isDirDragging = true"
@@ -267,13 +267,13 @@
             @click="addRule"
             class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
           >
-            + 添加规则
+            + 添加规则组
           </button>
         </div>
 
         <!-- 内置规则展示 -->
         <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则（有灵感就不断更新~）：</p>
+          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（有灵感就不断更新~）：</p>
           <div class="flex flex-wrap gap-2">
             <button
               v-for="preset in presets"
@@ -286,10 +286,10 @@
           </div>
         </div>
 
-        <!-- 规则列表 -->
+        <!-- 规则组列表 -->
         <div
-          v-for="(rule, index) in rules"
-          :key="rule.id"
+          v-for="(ruleGroup, index) in ruleGroups"
+          :key="ruleGroup.id"
           draggable="true"
           @dragstart="onRuleDragStart(index)"
           @dragover.prevent="onRuleDragOver(index)"
@@ -303,7 +303,7 @@
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
               <span class="text-muted-foreground cursor-grab text-sm">⋮⋮</span>
-              <span class="text-sm font-medium text-foreground">规则 {{ index + 1 }}</span>
+              <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
             </div>
             <button
               @click="removeRule(index)"
@@ -315,18 +315,18 @@
 
           <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
             <div>
-              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式</label>
+              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></label>
               <textarea
-                v-model="rule.regex"
-                rows="2"
-                placeholder="例如: #tag"
+                v-model="ruleGroup.regex"
+                rows="4"
+                placeholder="例如:&#10;#tag&#10;\[\[(.+?)\]\]"
                 class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
               ></textarea>
             </div>
             <div class="md:w-16">
               <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
               <input
-                v-model="rule.flags"
+                v-model="ruleGroup.flags"
                 type="text"
                 placeholder="g"
                 class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center"
@@ -335,11 +335,11 @@
           </div>
 
           <div>
-            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(支持 \n \t \r 转义)</span></label>
+            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(与正则一一对应，支持 \n \t \r 转义)</span></label>
             <textarea
-              v-model="rule.replacement"
-              rows="2"
-              placeholder="例如: #new-tag"
+              v-model="ruleGroup.replacement"
+              rows="4"
+              placeholder="例如:&#10;#new-tag&#10;[[$1]]"
               class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
             ></textarea>
           </div>
@@ -460,13 +460,13 @@
             @click="addRule"
             class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
           >
-            + 添加规则
+            + 添加规则组
           </button>
         </div>
 
         <!-- 内置规则展示 -->
         <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则（有灵感就不断更新~）：</p>
+          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（有灵感就不断更新~）：</p>
           <div class="flex flex-wrap gap-2">
             <button
               v-for="preset in presets"
@@ -479,10 +479,10 @@
           </div>
         </div>
 
-        <!-- 规则列表 -->
+        <!-- 规则组列表 -->
         <div
-          v-for="(rule, index) in rules"
-          :key="rule.id"
+          v-for="(ruleGroup, index) in ruleGroups"
+          :key="ruleGroup.id"
           draggable="true"
           @dragstart="onRuleDragStart(index)"
           @dragover.prevent="onRuleDragOver(index)"
@@ -496,7 +496,7 @@
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
               <span class="text-muted-foreground cursor-grab text-sm">⋮⋮</span>
-              <span class="text-sm font-medium text-foreground">规则 {{ index + 1 }}</span>
+              <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
             </div>
             <button
               @click="removeRule(index)"
@@ -508,18 +508,18 @@
 
           <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
             <div>
-              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式</label>
+              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></label>
               <textarea
-                v-model="rule.regex"
-                rows="2"
-                placeholder="例如: #tag"
+                v-model="ruleGroup.regex"
+                rows="4"
+                placeholder="例如:&#10;#tag&#10;\[\[(.+?)\]\]"
                 class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
               ></textarea>
             </div>
             <div class="md:w-16">
               <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
               <input
-                v-model="rule.flags"
+                v-model="ruleGroup.flags"
                 type="text"
                 placeholder="g"
                 class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center"
@@ -528,11 +528,11 @@
           </div>
 
           <div>
-            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(支持 \n \t \r 转义)</span></label>
+            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(与正则一一对应，支持 \n \t \r 转义)</span></label>
             <textarea
-              v-model="rule.replacement"
-              rows="2"
-              placeholder="例如: #new-tag"
+              v-model="ruleGroup.replacement"
+              rows="4"
+              placeholder="例如:&#10;#new-tag&#10;[[$1]]"
               class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
             ></textarea>
           </div>
@@ -738,6 +738,24 @@
         flags: 'g',
         replacement: ''
       },
+      {
+        name: 'CRLF转LF',
+        regex: '\\r\\n',
+        flags: 'g',
+        replacement: '\\n'
+      },
+      {
+        name: '中英文之间自动加空格',
+        regex: '([\\u4e00-\\u9fa5])([a-zA-Z0-9])\n([a-zA-Z0-9])([\\u4e00-\\u9fa5])',
+        flags: 'g',
+        replacement: '$1 $2\n$1 $2'
+      },
+      {
+        name: 'Unicode数学符号转LaTeX',
+        regex: 'α\nβ\nγ\nδ\nε\n∑\n∫\n∂\n∞',
+        flags: 'g',
+        replacement: '\\alpha\n\\beta\n\\gamma\n\\delta\n\\epsilon\n\\sum\n\\int\n\\partial\n\\infty'
+      },
     ];
 
     /* ---------- 零依赖行级 Diff ---------- */
@@ -804,34 +822,43 @@
         .replace(/\\\\/g, '\\');
     }
 
-    /* ---------- 多规则串行执行 ---------- */
-    function applyRules(content, rules) {
-      if (rules.length === 0) {
+    /* ---------- 多规则组串行执行（组内多规则） ---------- */
+    function applyRules(content, ruleGroups) {
+      if (ruleGroups.length === 0) {
         return { result: content, matchCounts: [] };
       }
 
       let result = content;
       const matchCounts = [];
 
-      for (let i = 0; i < rules.length; i++) {
-        const rule = rules[i];
-        if (!rule.regex || !rule.regex.trim()) {
+      for (let g = 0; g < ruleGroups.length; g++) {
+        const group = ruleGroups[g];
+        const regexLines = group.regex.split('\n');
+        const replacementLines = group.replacement.split('\n');
+        const flags = group.flags || 'g';
+
+        if (regexLines.length === 0) {
           matchCounts.push(0);
           continue;
         }
 
-        let regex;
-        try {
-          regex = new RegExp(rule.regex, rule.flags || 'g');
-        } catch (e) {
-          throw new Error(`规则 ${i + 1} 正则语法错误: ${e.message}`);
+        for (let i = 0; i < regexLines.length; i++) {
+          const regexLine = regexLines[i];
+          const repl = i < replacementLines.length ? replacementLines[i] : '';
+
+          let regex;
+          try {
+            regex = new RegExp(regexLine, flags);
+          } catch (e) {
+            throw new Error(`规则组 ${g + 1} 第 ${i + 1} 行正则语法错误: ${e.message}`);
+          }
+
+          const matches = result.match(regex) || [];
+          matchCounts.push(matches.length);
+
+          const parsedRepl = parseEscapes(repl);
+          result = result.replace(regex, parsedRepl);
         }
-
-        const matches = result.match(regex) || [];
-        matchCounts.push(matches.length);
-
-        const parsedRepl = parseEscapes(rule.replacement || '');
-        result = result.replace(regex, parsedRepl);
       }
 
       return { result, matchCounts };
@@ -842,7 +869,7 @@
         const mode = ref('single');
 
         let ruleIdCounter = 0;
-        const rules = ref([{
+        const ruleGroups = ref([{
           id: ++ruleIdCounter,
           regex: '',
           flags: 'g',
@@ -853,7 +880,7 @@
 
         /* ================= 规则组管理 ================= */
         function addRule() {
-          rules.value.push({
+          ruleGroups.value.push({
             id: ++ruleIdCounter,
             regex: '',
             flags: 'g',
@@ -862,11 +889,11 @@
         }
 
         function removeRule(index) {
-          rules.value.splice(index, 1);
+          ruleGroups.value.splice(index, 1);
         }
 
         function addPreset(preset) {
-          rules.value.push({
+          ruleGroups.value.push({
             id: ++ruleIdCounter,
             regex: preset.regex,
             flags: preset.flags,
@@ -900,8 +927,8 @@
             return;
           }
 
-          const item = rules.value.splice(ruleDragIndex.value, 1)[0];
-          rules.value.splice(index, 0, item);
+          const item = ruleGroups.value.splice(ruleDragIndex.value, 1)[0];
+          ruleGroups.value.splice(index, 0, item);
 
           ruleDragIndex.value = null;
           ruleDragOverIndex.value = null;
@@ -990,7 +1017,7 @@
         }
 
         async function previewChanges() {
-          if (rules.value.length === 0 || rules.value.every(r => !r.regex.trim())) {
+          if (ruleGroups.value.length === 0 || ruleGroups.value.every(g => !g.regex)) {
             message.value = '请至少添加一条规则。';
             messageType.value = 'error';
             return;
@@ -1002,7 +1029,7 @@
             const content = await originalFile.text();
 
             try {
-              const { result: newContent, matchCounts } = applyRules(content, rules.value);
+              const { result: newContent, matchCounts } = applyRules(content, ruleGroups.value);
 
               if (newContent !== content) {
                 const rows = diffLines(content, newContent);
@@ -1029,7 +1056,6 @@
           messageType.value = 'success';
         }
 
-        // 【新增】写入单个预览项
         async function applySinglePreview(index) {
           const p = previews.value[index];
           if (!p) return;
@@ -1046,7 +1072,6 @@
             await writable.write(p.newContent);
             await writable.close();
 
-            // 写入成功后从列表中移除
             previews.value.splice(index, 1);
             message.value = `✅ 已成功写入「${p.path}」。`;
             messageType.value = 'success';
@@ -1057,7 +1082,6 @@
           }
         }
 
-        // 【修改】全部写入
         async function applyAllChanges() {
           let successCount = 0;
           for (let i = previews.value.length - 1; i >= 0; i--) {
@@ -1120,7 +1144,7 @@
             handle ? 'success' : 'error'
           );
 
-          if (rules.value.length > 0 && rules.value.some(r => r.regex.trim())) {
+          if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
             setTimeout(() => previewSingle(), 50);
           }
         }
@@ -1175,7 +1199,7 @@
 
         async function previewSingle() {
           if (!singleFile.value) return;
-          if (rules.value.length === 0 || rules.value.every(r => !r.regex.trim())) {
+          if (ruleGroups.value.length === 0 || ruleGroups.value.every(g => !g.regex)) {
             singlePreview.value = null;
             return;
           }
@@ -1189,7 +1213,7 @@
             singleFile.value.size = fresh.size;
             singleFile.value.lineCount = content.split('\n').length;
 
-            const { result: newContent, matchCounts } = applyRules(content, rules.value);
+            const { result: newContent, matchCounts } = applyRules(content, ruleGroups.value);
             const changed = newContent !== content;
             const rows = changed ? diffLines(content, newContent) : [];
 
@@ -1260,7 +1284,7 @@
         /* ================= 实时预览 ================= */
         let debounceTimer = null;
         watch(
-          () => JSON.stringify(rules.value),
+          () => JSON.stringify(ruleGroups.value),
           () => {
             if (mode.value !== 'single' || !singleFile.value) return;
             clearTimeout(debounceTimer);
@@ -1272,7 +1296,7 @@
 
         watch([singleFile, mode], () => {
           if (mode.value !== 'single' || !singleFile.value) return;
-          if (rules.value.length > 0 && rules.value.some(r => r.regex.trim())) {
+          if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(() => {
               previewSingle();
@@ -1281,7 +1305,7 @@
         });
 
         return {
-          mode, rules, presets,
+          mode, ruleGroups, presets,
           addRule, removeRule, addPreset,
           ruleDragOverIndex, onRuleDragStart, onRuleDragOver, onRuleDragLeave, onRuleDrop, onRuleDragEnd,
           dirHandle, files, previews, message, messageType, isDirDragging,
@@ -1293,7 +1317,6 @@
       }
     });
 
-    // 注册全局组件
     app.component('DiffView', DiffView);
     app.mount('#app');
   </script>
