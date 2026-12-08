@@ -236,20 +236,27 @@
     <!-- ============ 模式一：目录批量处理 ============ -->
     <div v-show="mode === 'batch'">
       <!-- 1. 目录选择 -->
-      <div class="mb-6 p-5 bg-muted rounded-lg border border-border">
-        <button
+      <div class="mb-6">
+        <div
+          @dragover.prevent="isDirDragging = true"
+          @dragenter.prevent="isDirDragging = true"
+          @dragleave.prevent="isDirDragging = false"
+          @drop.prevent="onDirectoryDrop"
           @click="selectDirectory"
-          class="px-5 py-2.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all shadow-sm font-medium"
+          class="p-5 rounded-lg border-2 border-dashed cursor-pointer text-center transition-all"
+          :class="isDirDragging ? 'border-primary bg-accent/60 scale-[1.01]' : 'border-border bg-muted hover:bg-accent/30'"
         >
-          1. 选择 Obsidian 仓库目录
-        </button>
-        <p
-          class="mt-3 text-sm text-muted-foreground"
-          v-if="dirHandle"
-        >
-          已授权目录: <span class="font-mono font-bold text-foreground bg-accent px-2 py-0.5 rounded">{{ dirHandle.name }}</span>
-          <span class="ml-2">(共找到 <span class="font-bold text-primary">{{ files.length }}</span> 个 Markdown 文件)</span>
-        </p>
+          <p class="text-2xl mb-1">📂</p>
+          <p class="font-medium text-foreground">拖拽或点击选择文件夹（如： Obsidian 仓库目录）</p>
+          <p class="mt-1 text-xs text-muted-foreground">支持浏览器： Chrome / Edge / Opera</p>
+          <p
+            class="mt-2 text-sm text-muted-foreground"
+            v-if="dirHandle"
+          >
+            已授权: <span class="font-mono font-bold text-foreground bg-accent px-2 py-0.5 rounded">{{ dirHandle.name }}</span>
+            <span class="ml-2">(共 <span class="font-bold text-primary">{{ files.length }}</span> 个文本文件)</span>
+          </p>
+        </div>
       </div>
 
       <!-- 2. 规则组区域 -->
@@ -258,7 +265,7 @@
           <h2 class="text-base font-bold text-foreground">2. 规则组</h2>
           <button
             @click="addRule"
-            class="px-3 py-1.5 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-all text-sm font-medium"
+            class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
           >
             + 添加规则
           </button>
@@ -266,7 +273,7 @@
 
         <!-- 内置规则展示 -->
         <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则（点击添加）：</p>
+          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则（有灵感就不断更新~）：</p>
           <div class="flex flex-wrap gap-2">
             <button
               v-for="preset in presets"
@@ -349,44 +356,52 @@
           预览修改 (Dry Run)
         </button>
         <button
-          @click="applyChanges"
+          @click="applyAllChanges"
           :disabled="!dirHandle || previews.length === 0"
           class="px-5 py-2.5 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm font-medium"
         >
-          确认并写入原文件
+          全部写入原文件
         </button>
       </div>
 
-      <!-- 4. 预览结果 -->
+      <!-- 4. 预览结果（复用 DiffView 组件） -->
       <div
         v-if="previews.length > 0"
-        class="border border-border rounded-lg p-5 bg-muted/30 max-h-[32rem] overflow-y-auto"
+        class="space-y-6 max-h-[40rem] overflow-y-auto"
       >
-        <h3 class="font-bold mb-4 text-lg text-foreground">
-          修改预览 <span class="text-sm font-normal text-muted-foreground">(共 {{ previews.length }} 个文件将被修改)</span>
+        <h3 class="font-bold text-lg text-foreground sticky top-0 bg-card py-2 z-10 border-b border-border">
+          修改预览 <span class="text-sm font-normal text-muted-foreground">(共 {{ previews.length }} 个文件待写入)</span>
         </h3>
+
         <div
-          v-for="p in previews"
+          v-for="(p, pIdx) in previews"
           :key="p.path"
-          class="mb-5 border-b border-border pb-4 last:border-b-0 last:pb-0"
+          class="border border-border rounded-lg bg-muted/30 overflow-hidden"
         >
-          <p
-            class="text-sm font-mono text-primary mb-2 truncate"
-            :title="p.path"
-          >📄 {{ p.path }}</p>
-          <div
-            v-if="p.matchCounts && p.matchCounts.length > 0"
-            class="mb-2 flex flex-wrap gap-2"
-          >
-            <span
-              v-for="(count, idx) in p.matchCounts"
-              :key="idx"
-              class="text-xs px-2 py-0.5 bg-accent text-accent-foreground rounded"
+          <!-- 文件头部 -->
+          <div class="flex items-center justify-between px-5 py-3 border-b border-border bg-card">
+            <p
+              class="text-sm font-mono text-primary truncate flex-1"
+              :title="p.path"
+            >📄 {{ p.path }}</p>
+            <button
+              @click="applySinglePreview(pIdx)"
+              class="ml-4 px-3 py-1 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 transition-all text-xs font-medium shadow-sm"
             >
-              规则{{ idx + 1 }}: {{ count }}处
-            </span>
+              写入此文件
+            </button>
           </div>
-          <pre class="text-xs bg-card p-3 rounded-md border border-border text-foreground whitespace-pre-wrap font-mono leading-relaxed shadow-inner">{{ p.newContent }}</pre>
+
+          <!-- Diff 展示（复用组件） -->
+          <diff-view
+            :rows="p.rows"
+            :match-counts="p.matchCounts"
+            :del-count="p.delCount"
+            :add-count="p.addCount"
+            :only-diff="p.onlyDiff"
+            @update:only-diff="p.onlyDiff = $event"
+          >
+          </diff-view>
         </div>
       </div>
 
@@ -412,7 +427,7 @@
         :class="isDragging ? 'border-primary bg-accent/60 scale-[1.01]' : 'border-border bg-muted hover:bg-accent/30'"
       >
         <p class="text-3xl mb-2">📥</p>
-        <p class="font-medium text-foreground">把文本文件拖到这里，或点击选择文件</p>
+        <p class="font-medium text-foreground">拖拽或点击选择文本文件</p>
         <p class="mt-1 text-xs text-muted-foreground">支持 .md / .txt / .json / .csv / .log 等任意纯文本文件</p>
       </div>
 
@@ -443,7 +458,7 @@
           <h2 class="text-base font-bold text-foreground">规则组</h2>
           <button
             @click="addRule"
-            class="px-3 py-1.5 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-all text-sm font-medium"
+            class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
           >
             + 添加规则
           </button>
@@ -451,7 +466,7 @@
 
         <!-- 内置规则展示 -->
         <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则（点击添加）：</p>
+          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则（有灵感就不断更新~）：</p>
           <div class="flex flex-wrap gap-2">
             <button
               v-for="preset in presets"
@@ -541,74 +556,20 @@
         </span>
       </div>
 
-      <!-- 5. Diff 预览 -->
+      <!-- 5. Diff 预览（复用 DiffView 组件） -->
       <div
         v-if="singlePreview"
         class="border border-border rounded-lg bg-muted/30 overflow-hidden"
       >
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 border-b border-border bg-card">
-          <h3 class="font-bold text-foreground">修改前后差异</h3>
-          <span class="text-xs font-mono text-destructive">- {{ singlePreview.delCount }} 行</span>
-          <span class="text-xs font-mono text-chart-5">+ {{ singlePreview.addCount }} 行</span>
-          <div
-            v-if="singlePreview.matchCounts && singlePreview.matchCounts.length > 0"
-            class="flex flex-wrap gap-2"
-          >
-            <span
-              v-for="(count, idx) in singlePreview.matchCounts"
-              :key="idx"
-              class="text-xs px-2 py-0.5 bg-accent text-accent-foreground rounded"
-            >
-              规则{{ idx + 1 }}: {{ count }}处
-            </span>
-          </div>
-          <label class="ml-auto flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
-            <input
-              type="checkbox"
-              v-model="onlyDiff"
-              class="accent-[var(--primary)] w-3.5 h-3.5"
-            >
-            仅显示差异（上下文 2 行）
-          </label>
-        </div>
-
-        <div
-          v-if="!singlePreview.changed"
-          class="p-5 text-sm text-muted-foreground"
+        <diff-view
+          :rows="singlePreview.rows"
+          :match-counts="singlePreview.matchCounts"
+          :del-count="singlePreview.delCount"
+          :add-count="singlePreview.addCount"
+          :only-diff="onlyDiff"
+          @update:only-diff="onlyDiff = $event"
         >
-          没有匹配到任何内容，文件无需修改。
-        </div>
-
-        <div
-          v-else
-          class="max-h-[32rem] overflow-auto font-mono text-xs leading-relaxed"
-        >
-          <div
-            v-for="(row, idx) in visibleRows"
-            :key="idx"
-          >
-            <div
-              v-if="row.type === 'gap'"
-              class="px-4 py-1 text-center text-muted-foreground/70 bg-muted/60 border-y border-border"
-            >
-              ⋯ 省略 {{ row.count }} 行未修改内容 ⋯
-            </div>
-            <div
-              v-else
-              class="flex items-start"
-              :class="{
-                'bg-destructive/12 text-destructive': row.type === 'del',
-                'bg-chart-5/12 text-chart-5': row.type === 'add',
-                'text-muted-foreground': row.type === 'ctx'
-              }"
-            >
-              <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60">{{ row.oldNo ?? '' }}</span>
-              <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60">{{ row.newNo ?? '' }}</span>
-              <span class="w-5 shrink-0 text-center select-none font-bold">{{ row.type === 'del' ? '-' : (row.type === 'add' ? '+' : '') }}</span>
-              <span class="px-2 whitespace-pre-wrap break-all flex-1">{{ row.text || ' ' }}</span>
-            </div>
-          </div>
-        </div>
+        </diff-view>
       </div>
 
       <p
@@ -623,6 +584,121 @@
 
   <script>
     const { createApp, ref, computed, watch } = Vue;
+
+    /* ---------- DiffView 组件（复用） ---------- */
+    const DiffView = {
+      props: {
+        rows: { type: Array, required: true },
+        matchCounts: { type: Array, default: () => [] },
+        delCount: { type: Number, default: 0 },
+        addCount: { type: Number, default: 0 },
+        onlyDiff: { type: Boolean, default: true }
+      },
+      emits: ['update:onlyDiff'],
+      computed: {
+        visibleRows() {
+          if (!this.onlyDiff) return this.rows;
+
+          const CTX = 2;
+          const keep = new Set();
+          this.rows.forEach((r, i) => {
+            if (r.type !== 'ctx') {
+              for (let k = Math.max(0, i - CTX); k <= Math.min(this.rows.length - 1, i + CTX); k++) keep.add(k);
+            }
+          });
+
+          const out = [];
+          let gap = 0;
+          this.rows.forEach((r, i) => {
+            if (keep.has(i)) {
+              if (gap > 0) { out.push({ type: 'gap', count: gap }); gap = 0; }
+              out.push(r);
+            } else {
+              gap++;
+            }
+          });
+          if (gap > 0) out.push({ type: 'gap', count: gap });
+          return out;
+        }
+      },
+      template: `
+        <div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 border-b border-border bg-card">
+            <h3 class="font-bold text-foreground">修改前后差异</h3>
+            <span class="text-xs font-mono text-destructive">- {{ delCount }} 行</span>
+            <span class="text-xs font-mono text-chart-5">+ {{ addCount }} 行</span>
+            <div v-if="matchCounts && matchCounts.length > 0" class="flex flex-wrap gap-2">
+              <span v-for="(count, idx) in matchCounts" :key="idx" class="text-xs px-2 py-0.5 bg-accent text-accent-foreground rounded">
+                规则{{ idx + 1 }}: {{ count }}处
+              </span>
+            </div>
+            <label class="ml-auto flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+              <input type="checkbox" :checked="onlyDiff" @change="$emit('update:onlyDiff', $event.target.checked)" class="accent-[var(--primary)] w-3.5 h-3.5">
+              仅显示差异（上下文 2 行）
+            </label>
+          </div>
+
+          <div v-if="rows.length === 0" class="p-5 text-sm text-muted-foreground">
+            没有匹配到任何内容，文件无需修改。
+          </div>
+
+          <div v-else class="max-h-[32rem] overflow-auto font-mono text-xs leading-relaxed">
+            <div v-for="(row, idx) in visibleRows" :key="idx">
+              <div v-if="row.type === 'gap'" class="px-4 py-1 text-center text-muted-foreground/70 bg-muted/60 border-y border-border">
+                ⋯ 省略 {{ row.count }} 行未修改内容 ⋯
+              </div>
+              <div v-else class="flex items-start"
+                :class="{
+                  'bg-destructive/12 text-destructive': row.type === 'del',
+                  'bg-chart-5/12 text-chart-5': row.type === 'add',
+                  'text-muted-foreground': row.type === 'ctx'
+                }">
+                <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60">{{ row.oldNo ?? '' }}</span>
+                <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60">{{ row.newNo ?? '' }}</span>
+                <span class="w-5 shrink-0 text-center select-none font-bold">{{ row.type === 'del' ? '-' : (row.type === 'add' ? '+' : '') }}</span>
+                <span class="px-2 whitespace-pre-wrap break-all flex-1">{{ row.text || ' ' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `
+    };
+
+    /* ---------- 文本文件扩展名白名单 ---------- */
+    const TEXT_EXTENSIONS = new Set([
+      'md', 'markdown', 'txt', 'text', 'rst', 'adoc', 'org', 'tex', 'bib',
+      'json', 'csv', 'tsv', 'xml', 'yaml', 'yml', 'toml', 'ini', 'conf', 'config',
+      'log',
+      'html', 'htm', 'css', 'scss', 'sass', 'less', 'svg', 'vue', 'svelte',
+      'js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs',
+      'py', 'java', 'c', 'cpp', 'h', 'hpp', 'cs', 'go', 'rs', 'rb', 'php', 'kt', 'swift',
+      'sh', 'bash', 'zsh', 'bat', 'cmd', 'ps1',
+      'sql', 'graphql', 'gql',
+      'env', 'gitignore', 'dockerignore', 'editorconfig', 'npmrc', 'nvmrc',
+      'dockerfile', 'makefile', 'cmake',
+      'lock', 'patch', 'diff', 'properties'
+    ]);
+
+    const TEXT_BASENAMES = new Set([
+      'makefile', 'dockerfile', 'rakefile', 'gemfile', 'vagrantfile',
+      'procfile', 'brewfile', 'justfile', 'buildfile', 'readme',
+      'license', 'changelog', 'authors', 'contributors'
+    ]);
+
+    function isTextFile(name) {
+      const lower = name.toLowerCase();
+      const dotIndex = lower.lastIndexOf('.');
+      if (dotIndex === -1 || dotIndex === 0) {
+        if (dotIndex === 0) {
+          // .gitignore, .env 等
+          const ext = lower.slice(1);
+          return TEXT_EXTENSIONS.has(ext) || TEXT_BASENAMES.has(ext);
+        }
+        return TEXT_BASENAMES.has(lower);
+      }
+      const ext = lower.slice(dotIndex + 1);
+      return TEXT_EXTENSIONS.has(ext);
+    }
 
     /* ---------- 内置规则组 ---------- */
     const PRESETS = [
@@ -743,11 +819,10 @@
       return { result, matchCounts };
     }
 
-    createApp({
+    const app = createApp({
       setup() {
-        const mode = ref('batch');
+        const mode = ref('single');
 
-        // 【修复2】初始化时预置一个空规则
         let ruleIdCounter = 0;
         const rules = ref([{
           id: ++ruleIdCounter,
@@ -825,26 +900,73 @@
         const previews = ref([]);
         const message = ref('');
         const messageType = ref('success');
+        const isDirDragging = ref(false);
 
         async function selectDirectory() {
+          if (!window.showDirectoryPicker) {
+            message.value = '当前浏览器不支持文件夹选择器qwq，请使用 Chrome / Edge / Opera （参考： https://caniuse.com/mdn-api_window_showdirectorypicker ）';
+            messageType.value = 'error';
+            return;
+          }
           try {
             dirHandle.value = await window.showDirectoryPicker({ mode: 'readwrite' });
             files.value = [];
             await readDirectory(dirHandle.value, '');
-            message.value = `成功加载 ${files.value.length} 个文件。`;
+            message.value = `成功加载 ${files.value.length} 个文本文件。`;
             messageType.value = 'success';
           } catch (err) {
             if (err.name !== 'AbortError') console.error(err);
           }
         }
 
+        async function onDirectoryDrop(e) {
+          isDirDragging.value = false;
+          const items = Array.from(e.dataTransfer.items || []);
+          const item = items.find(it => it.kind === 'file');
+          if (!item) {
+            message.value = '未检测到可拖入的项目。';
+            messageType.value = 'error';
+            return;
+          }
+
+          if (typeof item.getAsFileSystemHandle !== 'function') {
+            message.value = '当前浏览器不支持拖拽目录，请使用 Chrome / Edge / Opera ，或改用点击选择。';
+            messageType.value = 'error';
+            return;
+          }
+
+          try {
+            const handle = await item.getAsFileSystemHandle();
+            if (handle.kind !== 'directory') {
+              message.value = '请拖入文件夹，而不是文件。单文件请切换到「单文件处理」模式。';
+              messageType.value = 'error';
+              return;
+            }
+            dirHandle.value = handle;
+            files.value = [];
+            await readDirectory(handle, '');
+            message.value = `成功加载 ${files.value.length} 个文本文件。`;
+            messageType.value = 'success';
+          } catch (err) {
+            console.error(err);
+            message.value = '读取目录失败：' + err.message;
+            messageType.value = 'error';
+          }
+        }
+
         async function readDirectory(handle, path) {
           for await (const entry of handle.values()) {
             const currentPath = path ? `${path}/${entry.name}` : entry.name;
-            if (entry.kind === 'file' && entry.name.endsWith('.md')) {
-              files.value.push({ handle: entry, path: currentPath });
+            if (entry.kind === 'file') {
+              if (isTextFile(entry.name)) {
+                files.value.push({ handle: entry, path: currentPath });
+              }
             } else if (entry.kind === 'directory') {
-              await readDirectory(entry, currentPath);
+              // 跳过常见的非文本目录，避免误入
+              const skip = new Set(['.git', '.obsidian', 'node_modules', '.trash', '.trash-files']);
+              if (!skip.has(entry.name)) {
+                await readDirectory(entry, currentPath);
+              }
             }
           }
         }
@@ -865,12 +987,17 @@
               const { result: newContent, matchCounts } = applyRules(content, rules.value);
 
               if (newContent !== content) {
+                const rows = diffLines(content, newContent);
                 previews.value.push({
                   path: file.path,
                   handle: file.handle,
                   originalContent: content,
                   newContent: newContent,
-                  matchCounts: matchCounts
+                  matchCounts: matchCounts,
+                  rows: rows,
+                  delCount: rows.filter(r => r.type === 'del').length,
+                  addCount: rows.filter(r => r.type === 'add').length,
+                  onlyDiff: true
                 });
               }
             } catch (e) {
@@ -884,21 +1011,51 @@
           messageType.value = 'success';
         }
 
-        async function applyChanges() {
+        // 【新增】写入单个预览项
+        async function applySinglePreview(index) {
+          const p = previews.value[index];
+          if (!p) return;
+
+          try {
+            const opts = { mode: 'readwrite' };
+            let perm = p.handle.queryPermission ? await p.handle.queryPermission(opts) : 'granted';
+            if (perm !== 'granted') {
+              perm = await p.handle.requestPermission(opts);
+            }
+            if (perm !== 'granted') throw new Error('未获得写入授权');
+
+            const writable = await p.handle.createWritable();
+            await writable.write(p.newContent);
+            await writable.close();
+
+            // 写入成功后从列表中移除
+            previews.value.splice(index, 1);
+            message.value = `✅ 已成功写入「${p.path}」。`;
+            messageType.value = 'success';
+          } catch (err) {
+            console.error(err);
+            message.value = '写入失败：' + err.message;
+            messageType.value = 'error';
+          }
+        }
+
+        // 【修改】全部写入
+        async function applyAllChanges() {
           let successCount = 0;
-          for (const p of previews.value) {
+          for (let i = previews.value.length - 1; i >= 0; i--) {
+            const p = previews.value[i];
             try {
               const writable = await p.handle.createWritable();
               await writable.write(p.newContent);
               await writable.close();
               successCount++;
+              previews.value.splice(i, 1);
             } catch (err) {
               console.error(`写入 ${p.path} 失败:`, err);
             }
           }
           message.value = `成功写入 ${successCount} 个文件！`;
           messageType.value = 'success';
-          previews.value = [];
         }
 
         /* ================= 模式二：单文件处理 ================= */
@@ -950,7 +1107,6 @@
           }
         }
 
-        // 【修复1】改名为 onFileDrop，避免与规则组拖拽冲突
         async function onFileDrop(e) {
           isDragging.value = false;
           const items = Array.from(e.dataTransfer.items || []);
@@ -982,7 +1138,7 @@
 
         async function pickSingleFile() {
           if (!window.showOpenFilePicker) {
-            setSingleMsg('当前浏览器不支持文件选择器，请使用 Chrome / Edge。', 'error');
+            setSingleMsg('当前浏览器不支持文件选择器qwq，请使用 Chrome / Edge / Opera （参考： https://caniuse.com/mdn-api_window_showopenfilepicker ）', 'error');
             return;
           }
           try {
@@ -1038,33 +1194,6 @@
             setSingleMsg(err.message, 'error');
           }
         }
-
-        const visibleRows = computed(() => {
-          const pv = singlePreview.value;
-          if (!pv) return [];
-          if (!onlyDiff.value) return pv.rows;
-
-          const CTX = 2;
-          const keep = new Set();
-          pv.rows.forEach((r, i) => {
-            if (r.type !== 'ctx') {
-              for (let k = Math.max(0, i - CTX); k <= Math.min(pv.rows.length - 1, i + CTX); k++) keep.add(k);
-            }
-          });
-
-          const out = [];
-          let gap = 0;
-          pv.rows.forEach((r, i) => {
-            if (keep.has(i)) {
-              if (gap > 0) { out.push({ type: 'gap', count: gap }); gap = 0; }
-              out.push(r);
-            } else {
-              gap++;
-            }
-          });
-          if (gap > 0) out.push({ type: 'gap', count: gap });
-          return out;
-        });
 
         async function applySingle() {
           const pv = singlePreview.value;
@@ -1137,14 +1266,18 @@
           mode, rules, presets,
           addRule, removeRule, addPreset,
           ruleDragOverIndex, onRuleDragStart, onRuleDragOver, onRuleDragLeave, onRuleDrop, onRuleDragEnd,
-          dirHandle, files, previews, message, messageType,
-          selectDirectory, previewChanges, applyChanges,
+          dirHandle, files, previews, message, messageType, isDirDragging,
+          selectDirectory, onDirectoryDrop, previewChanges, applySinglePreview, applyAllChanges,
           isDragging, singleFile, singlePreview, singleMessage, singleMessageType,
-          onlyDiff, isWriting, visibleRows,
+          onlyDiff, isWriting,
           onFileDrop, pickSingleFile, resetSingle, previewSingle, applySingle, formatSize
         };
       }
-    }).mount('#app');
+    });
+
+    // 注册全局组件
+    app.component('DiffView', DiffView);
+    app.mount('#app');
   </script>
 </body>
 
