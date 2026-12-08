@@ -231,6 +231,13 @@
       >
         📄 单文件处理
       </button>
+      <button
+        @click="mode = 'string'"
+        class="px-4 py-2 rounded-md text-sm font-medium transition-all"
+        :class="mode === 'string' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+      >
+        📝 字符串处理
+      </button>
     </div>
 
     <!-- ============ 模式一：目录批量处理 ============ -->
@@ -580,6 +587,145 @@
         {{ singleMessage }}
       </p>
     </div>
+
+    <!-- ============ 模式三：字符串处理 ============ -->
+    <div v-show="mode === 'string'">
+      <!-- 1. 输入区 -->
+      <div class="mb-6">
+        <label class="block text-sm font-medium mb-2 text-foreground">输入字符串</label>
+        <textarea
+          v-model="stringInput"
+          rows="8"
+          placeholder="在此粘贴或输入需要处理的字符串..."
+          class="w-full px-4 py-3 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-sm placeholder:text-muted-foreground/50 transition-shadow resize-y"
+        ></textarea>
+        <p class="mt-2 text-xs text-muted-foreground">
+          {{ stringInput.length }} 字符 · {{ stringInput.split('\n').length }} 行
+        </p>
+      </div>
+
+      <!-- 2. 规则组区域 -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-foreground">规则组</h2>
+          <button
+            @click="addRule"
+            class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
+          >
+            + 添加规则组
+          </button>
+        </div>
+
+        <!-- 内置规则展示 -->
+        <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
+          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（点击添加）：</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="preset in presets"
+              :key="preset.name"
+              @click="addPreset(preset)"
+              class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium"
+            >
+              {{ preset.name }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 规则组列表 -->
+        <div
+          v-for="(ruleGroup, index) in ruleGroups"
+          :key="ruleGroup.id"
+          draggable="true"
+          @dragstart="onRuleDragStart(index)"
+          @dragover.prevent="onRuleDragOver(index)"
+          @dragleave="onRuleDragLeave(index)"
+          @drop="onRuleDrop(index)"
+          @dragend="onRuleDragEnd"
+          class="mb-3 p-3 bg-muted/50 border border-border rounded-lg transition-all cursor-move"
+          :class="ruleDragOverIndex === index ? 'rule-drag-over' : ''"
+        >
+
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-muted-foreground cursor-grab text-sm">⋮⋮</span>
+              <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
+            </div>
+            <button
+              @click="removeRule(index)"
+              class="text-destructive hover:text-destructive/80 transition-colors text-xs"
+            >
+              ✕ 删除
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
+            <div>
+              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></label>
+              <textarea
+                v-model="ruleGroup.regex"
+                rows="4"
+                placeholder="例如:&#10;#tag&#10;\[\[(.+?)\]\]"
+                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
+              ></textarea>
+            </div>
+            <div class="md:w-16">
+              <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
+              <input
+                v-model="ruleGroup.flags"
+                type="text"
+                placeholder="g"
+                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center"
+              >
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(与正则一一对应，支持 \n \t 转义)</span></label>
+            <textarea
+              v-model="ruleGroup.replacement"
+              rows="4"
+              placeholder="例如:&#10;#new-tag&#10;[[$1]]"
+              class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 操作按钮 -->
+      <div class="flex flex-wrap gap-4 mb-6">
+        <button
+          @click="copyResult"
+          :disabled="!stringPreview || !stringPreview.changed"
+          class="px-5 py-2.5 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm font-medium"
+        >
+          📋 复制结果
+        </button>
+      </div>
+
+      <!-- 4. Diff 预览（复用 DiffView 组件） -->
+      <div
+        v-if="stringPreview"
+        class="border border-border rounded-lg bg-muted/30 overflow-hidden"
+      >
+        <diff-view
+          :rows="stringPreview.rows"
+          :match-counts="stringPreview.matchCounts"
+          :del-count="stringPreview.delCount"
+          :add-count="stringPreview.addCount"
+          :only-diff="stringOnlyDiff"
+          @update:only-diff="stringOnlyDiff = $event"
+        >
+        </diff-view>
+      </div>
+
+      <p
+        v-if="stringMessage"
+        class="mt-6 text-sm font-bold p-3 rounded-md"
+        :class="stringMessageType === 'success' ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'"
+      >
+        {{ stringMessage }}
+      </p>
+    </div>
   </div>
 
   <script>
@@ -639,7 +785,7 @@
           </div>
 
           <div v-if="rows.length === 0" class="p-5 text-sm text-muted-foreground">
-            没有匹配到任何内容，文件无需修改。
+            没有匹配到任何内容，无需修改。
           </div>
 
           <div v-else class="max-h-[32rem] overflow-auto font-mono text-xs leading-relaxed">
@@ -700,6 +846,10 @@
       return TEXT_EXTENSIONS.has(ext);
     }
 
+    // 注意这里eta（η）要排zeta（ζ）和theta（θ）前面，因为串行替代
+    const UNICODE_MATH_SYMBOL = 'α\nβ\nγ\nδ\nε\nη\nζ\nθ\nι\nκ\nλ\nμ\nν\nξ\nο\nπ\nρ\nσ\nτ\nυ\nφ\nχ\nψ\nω\n∑\n∫\n∂\n∞';
+    // TODO: 这里因为“替换为”支持转义，导致 \theta 会再次替换为`\t`和heta，不符合预期，暂时不知道怎么解决
+    const LATEX_MATH_SYMBOL = '\\alpha\n\\beta\n\\gamma\n\\delta\n\\epsilon\n\\eta\n\\zeta\n\\theta\n\\iota\n\\kappa\n\\lambda\n\\mu\n\\nu\n\\xi\n\\omicron\n\\pi\n\\rho\n\\sigma\n\\tau\n\\upsilon\n\\phi\n\\chi\n\\psi\n\\omega\n\\sum\n\\int\n\\partial\n\\infty';
     /* ---------- 内置规则组 ---------- */
     const PRESETS = [
       {
@@ -752,9 +902,15 @@
       },
       {
         name: 'Unicode数学符号转LaTeX',
-        regex: 'α\nβ\nγ\nδ\nε\n∑\n∫\n∂\n∞',
+        regex: UNICODE_MATH_SYMBOL,
         flags: 'g',
-        replacement: '\\alpha\n\\beta\n\\gamma\n\\delta\n\\epsilon\n\\sum\n\\int\n\\partial\n\\infty'
+        replacement: LATEX_MATH_SYMBOL
+      },
+      {
+        name: 'LaTeX转Unicode数学符号',
+        regex: LATEX_MATH_SYMBOL,
+        flags: 'g',
+        replacement: UNICODE_MATH_SYMBOL
       },
     ];
 
@@ -1281,19 +1437,89 @@
           }
         }
 
+        /* ================= 模式三：字符串处理 ================= */
+        const stringInput = ref('');
+        const stringPreview = ref(null);
+        const stringMessage = ref('');
+        const stringMessageType = ref('success');
+        const stringOnlyDiff = ref(true);
+
+        function setStringMsg(text, type = 'success') {
+          stringMessage.value = text;
+          stringMessageType.value = type;
+        }
+
+        function previewString() {
+          if (!stringInput.value) {
+            stringPreview.value = null;
+            return;
+          }
+          if (ruleGroups.value.length === 0 || ruleGroups.value.every(g => !g.regex)) {
+            stringPreview.value = null;
+            return;
+          }
+
+          try {
+            const content = stringInput.value;
+            const { result: newContent, matchCounts } = applyRules(content, ruleGroups.value);
+            const changed = newContent !== content;
+            const rows = changed ? diffLines(content, newContent) : [];
+
+            stringPreview.value = {
+              newContent,
+              rows,
+              changed,
+              matchCounts,
+              addCount: rows.filter(r => r.type === 'add').length,
+              delCount: rows.filter(r => r.type === 'del').length
+            };
+
+            if (changed) {
+              setStringMsg('预览已更新，可直接复制。', 'success');
+            } else {
+              setStringMsg('没有匹配到任何内容，无需修改。', 'success');
+            }
+          } catch (err) {
+            stringPreview.value = null;
+            setStringMsg(err.message, 'error');
+          }
+        }
+
+        async function copyResult() {
+          const pv = stringPreview.value;
+          if (!pv || !pv.changed) return;
+
+          try {
+            await navigator.clipboard.writeText(pv.newContent);
+            setStringMsg('✅ 已复制到剪贴板！', 'success');
+          } catch (err) {
+            console.error(err);
+            setStringMsg('复制失败：' + err.message, 'error');
+          }
+        }
+
         /* ================= 实时预览 ================= */
         let debounceTimer = null;
+
+        // 单文件模式：监听规则组变化
         watch(
           () => JSON.stringify(ruleGroups.value),
           () => {
-            if (mode.value !== 'single' || !singleFile.value) return;
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-              previewSingle();
-            }, 400);
+            if (mode.value === 'single' && singleFile.value) {
+              clearTimeout(debounceTimer);
+              debounceTimer = setTimeout(() => {
+                previewSingle();
+              }, 400);
+            } else if (mode.value === 'string' && stringInput.value) {
+              clearTimeout(debounceTimer);
+              debounceTimer = setTimeout(() => {
+                previewString();
+              }, 400);
+            }
           }
         );
 
+        // 单文件模式：监听文件变化
         watch([singleFile, mode], () => {
           if (mode.value !== 'single' || !singleFile.value) return;
           if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
@@ -1304,15 +1530,31 @@
           }
         });
 
+        // 字符串模式：监听输入变化
+        watch([stringInput, mode], () => {
+          if (mode.value !== 'string' || !stringInput.value) return;
+          if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+              previewString();
+            }, 400);
+          }
+        });
+
         return {
           mode, ruleGroups, presets,
           addRule, removeRule, addPreset,
           ruleDragOverIndex, onRuleDragStart, onRuleDragOver, onRuleDragLeave, onRuleDrop, onRuleDragEnd,
+          // 批量
           dirHandle, files, previews, message, messageType, isDirDragging,
           selectDirectory, onDirectoryDrop, previewChanges, applySinglePreview, applyAllChanges,
+          // 单文件
           isDragging, singleFile, singlePreview, singleMessage, singleMessageType,
           onlyDiff, isWriting,
-          onFileDrop, pickSingleFile, resetSingle, previewSingle, applySingle, formatSize
+          onFileDrop, pickSingleFile, resetSingle, previewSingle, applySingle, formatSize,
+          // 字符串
+          stringInput, stringPreview, stringMessage, stringMessageType, stringOnlyDiff,
+          previewString, copyResult
         };
       }
     });
