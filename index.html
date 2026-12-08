@@ -719,7 +719,25 @@
         regex: '-哔哩哔哩】',
         flags: 'g',
         replacement: '】'
-      }
+      },
+      {
+        name: '去掉粉笔app逐字稿段落开头的空格',
+        regex: '\\n       ',
+        flags: 'g',
+        replacement: '\\n\\n'
+      },
+      {
+        name: '清除连续多余的空行',
+        regex: '\\n{3,}',
+        flags: 'g',
+        replacement: '\\n\\n'
+      },
+      {
+        name: '清除零宽字符',
+        regex: '[\\u200B-\\u200D\\uFEFF]',
+        flags: 'g',
+        replacement: ''
+      },
     ];
 
     /* ---------- 零依赖行级 Diff ---------- */
