@@ -203,6 +203,24 @@
       @apply border-primary bg-accent/40;
     }
   </style>
+
+  <!-- toast 动画（普通 CSS） -->
+  <style>
+    .toast-enter-active,
+    .toast-leave-active {
+      transition: opacity .25s ease, transform .25s ease;
+    }
+
+    .toast-enter-from,
+    .toast-leave-to {
+      opacity: 0;
+      transform: translateX(24px) scale(.96);
+    }
+
+    .toast-move {
+      transition: transform .25s ease;
+    }
+  </style>
 </head>
 
 <body class="bg-background text-foreground p-4 md:p-8 font-sans min-h-screen transition-colors duration-300">
@@ -215,8 +233,33 @@
       ✨ 通用字符串处理工具
     </h1>
 
+    <!-- Toast 容器 -->
+    <transition-group
+      name="toast"
+      tag="div"
+      class="fixed top-4 right-4 z-50 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none"
+    >
+      <div
+        v-for="t in toasts"
+        :key="t.id"
+        class="pointer-events-auto flex items-start gap-2 px-4 py-3 rounded-lg border shadow-lg text-sm"
+        :class="{
+          'bg-secondary text-secondary-foreground border-border': t.type === 'success',
+          'bg-destructive text-destructive-foreground border-destructive': t.type === 'error',
+          'bg-card text-card-foreground border-border': t.type === 'info'
+        }"
+      >
+        <span class="shrink-0">{{ t.type === 'success' ? '✅' : (t.type === 'error' ? '⚠️' : 'ℹ️') }}</span>
+        <span class="flex-1 break-words whitespace-pre-wrap">{{ t.text }}</span>
+        <button
+          @click="dismissToast(t.id)"
+          class="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
+        >✕</button>
+      </div>
+    </transition-group>
+
     <!-- 模式切换 -->
-    <div class="flex gap-1 mb-8 p-1 bg-muted rounded-lg border border-border w-fit">
+    <div class="flex flex-wrap gap-1 mb-8 p-1 bg-muted rounded-lg border border-border w-fit">
       <button
         @click="mode = 'batch'"
         class="px-4 py-2 rounded-md text-sm font-medium transition-all"
@@ -242,7 +285,6 @@
 
     <!-- ============ 模式一：目录批量处理 ============ -->
     <div v-show="mode === 'batch'">
-      <!-- 1. 目录选择（支持拖拽） -->
       <div class="mb-6">
         <div
           @dragover.prevent="isDirDragging = true"
@@ -266,94 +308,12 @@
         </div>
       </div>
 
-      <!-- 2. 规则组区域 -->
-      <div class="mb-6">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-bold text-foreground">2. 规则组</h2>
-          <button
-            @click="addRule"
-            class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
-          >
-            + 添加规则组
-          </button>
-        </div>
+      <rule-groups-editor
+        :groups="ruleGroups"
+        :presets="presets"
+        title="2. 规则组"
+      ></rule-groups-editor>
 
-        <!-- 内置规则展示 -->
-        <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（有灵感就不断更新~）：</p>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="preset in presets"
-              :key="preset.name"
-              @click="addPreset(preset)"
-              class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium"
-            >
-              {{ preset.name }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 规则组列表 -->
-        <div
-          v-for="(ruleGroup, index) in ruleGroups"
-          :key="ruleGroup.id"
-          draggable="true"
-          @dragstart="onRuleDragStart(index)"
-          @dragover.prevent="onRuleDragOver(index)"
-          @dragleave="onRuleDragLeave(index)"
-          @drop="onRuleDrop(index)"
-          @dragend="onRuleDragEnd"
-          class="mb-3 p-3 bg-muted/50 border border-border rounded-lg transition-all cursor-move"
-          :class="ruleDragOverIndex === index ? 'rule-drag-over' : ''"
-        >
-
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-muted-foreground cursor-grab text-sm">⋮⋮</span>
-              <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
-            </div>
-            <button
-              @click="removeRule(index)"
-              class="text-destructive hover:text-destructive/80 transition-colors text-xs"
-            >
-              ✕ 删除
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
-            <div>
-              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></label>
-              <textarea
-                v-model="ruleGroup.regex"
-                rows="4"
-                placeholder="例如:&#10;#tag&#10;\[\[(.+?)\]\]"
-                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
-              ></textarea>
-            </div>
-            <div class="md:w-16">
-              <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
-              <input
-                v-model="ruleGroup.flags"
-                type="text"
-                placeholder="g"
-                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center"
-              >
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(与正则一一对应，支持 \n \t \r 转义)</span></label>
-            <textarea
-              v-model="ruleGroup.replacement"
-              rows="4"
-              placeholder="例如:&#10;#new-tag&#10;[[$1]]"
-              class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
-            ></textarea>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. 操作按钮 -->
       <div class="flex flex-wrap gap-4 mb-6">
         <button
           @click="previewChanges"
@@ -371,7 +331,6 @@
         </button>
       </div>
 
-      <!-- 4. 预览结果（复用 DiffView 组件） -->
       <div
         v-if="previews.length > 0"
         class="space-y-6 max-h-[40rem] overflow-y-auto"
@@ -385,7 +344,6 @@
           :key="p.path"
           class="border border-border rounded-lg bg-muted/30 overflow-hidden"
         >
-          <!-- 文件头部 -->
           <div class="flex items-center justify-between px-5 py-3 border-b border-border bg-card">
             <p
               class="text-sm font-mono text-primary truncate flex-1"
@@ -399,7 +357,6 @@
             </button>
           </div>
 
-          <!-- Diff 展示（复用组件） -->
           <diff-view
             :rows="p.rows"
             :match-counts="p.matchCounts"
@@ -411,19 +368,10 @@
           </diff-view>
         </div>
       </div>
-
-      <p
-        v-if="message"
-        class="mt-6 text-sm font-bold p-3 rounded-md"
-        :class="messageType === 'success' ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'"
-      >
-        {{ message }}
-      </p>
     </div>
 
     <!-- ============ 模式二：单文件处理 ============ -->
     <div v-show="mode === 'single'">
-      <!-- 1. 拖拽区 -->
       <div
         @dragover.prevent="isDragging = true"
         @dragenter.prevent="isDragging = true"
@@ -438,7 +386,6 @@
         <p class="mt-1 text-xs text-muted-foreground">支持 .md / .txt / .json / .csv / .log 等任意纯文本文件</p>
       </div>
 
-      <!-- 2. 文件信息 -->
       <div
         v-if="singleFile"
         class="mb-6 p-4 bg-muted rounded-lg border border-border flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -459,94 +406,12 @@
         </button>
       </div>
 
-      <!-- 3. 规则组区域 -->
-      <div class="mb-6">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-bold text-foreground">规则组</h2>
-          <button
-            @click="addRule"
-            class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
-          >
-            + 添加规则组
-          </button>
-        </div>
+      <rule-groups-editor
+        :groups="ruleGroups"
+        :presets="presets"
+        title="规则组"
+      ></rule-groups-editor>
 
-        <!-- 内置规则展示 -->
-        <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（有灵感就不断更新~）：</p>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="preset in presets"
-              :key="preset.name"
-              @click="addPreset(preset)"
-              class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium"
-            >
-              {{ preset.name }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 规则组列表 -->
-        <div
-          v-for="(ruleGroup, index) in ruleGroups"
-          :key="ruleGroup.id"
-          draggable="true"
-          @dragstart="onRuleDragStart(index)"
-          @dragover.prevent="onRuleDragOver(index)"
-          @dragleave="onRuleDragLeave(index)"
-          @drop="onRuleDrop(index)"
-          @dragend="onRuleDragEnd"
-          class="mb-3 p-3 bg-muted/50 border border-border rounded-lg transition-all cursor-move"
-          :class="ruleDragOverIndex === index ? 'rule-drag-over' : ''"
-        >
-
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-muted-foreground cursor-grab text-sm">⋮⋮</span>
-              <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
-            </div>
-            <button
-              @click="removeRule(index)"
-              class="text-destructive hover:text-destructive/80 transition-colors text-xs"
-            >
-              ✕ 删除
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
-            <div>
-              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></label>
-              <textarea
-                v-model="ruleGroup.regex"
-                rows="4"
-                placeholder="例如:&#10;#tag&#10;\[\[(.+?)\]\]"
-                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
-              ></textarea>
-            </div>
-            <div class="md:w-16">
-              <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
-              <input
-                v-model="ruleGroup.flags"
-                type="text"
-                placeholder="g"
-                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center"
-              >
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(与正则一一对应，支持 \n \t \r 转义)</span></label>
-            <textarea
-              v-model="ruleGroup.replacement"
-              rows="4"
-              placeholder="例如:&#10;#new-tag&#10;[[$1]]"
-              class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
-            ></textarea>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. 操作按钮 -->
       <div class="flex flex-wrap gap-4 mb-6">
         <button
           @click="applySingle"
@@ -563,7 +428,6 @@
         </span>
       </div>
 
-      <!-- 5. Diff 预览（复用 DiffView 组件） -->
       <div
         v-if="singlePreview"
         class="border border-border rounded-lg bg-muted/30 overflow-hidden"
@@ -578,19 +442,10 @@
         >
         </diff-view>
       </div>
-
-      <p
-        v-if="singleMessage"
-        class="mt-6 text-sm font-bold p-3 rounded-md"
-        :class="singleMessageType === 'success' ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'"
-      >
-        {{ singleMessage }}
-      </p>
     </div>
 
     <!-- ============ 模式三：字符串处理 ============ -->
     <div v-show="mode === 'string'">
-      <!-- 1. 输入区 -->
       <div class="mb-6">
         <label class="block text-sm font-medium mb-2 text-foreground">输入字符串</label>
         <textarea
@@ -599,110 +454,48 @@
           placeholder="在此粘贴或输入需要处理的字符串..."
           class="w-full px-4 py-3 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-sm placeholder:text-muted-foreground/50 transition-shadow resize-y"
         ></textarea>
-        <p class="mt-2 text-xs text-muted-foreground">
-          {{ stringInput.length }} 字符 · {{ stringInput.split('\n').length }} 行
-        </p>
-      </div>
-
-      <!-- 2. 规则组区域 -->
-      <div class="mb-6">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-bold text-foreground">规则组</h2>
+        <div class="mt-2 flex items-center gap-3">
+          <p class="text-xs text-muted-foreground">
+            {{ stringInput.length }} 字符 · {{ stringInput.split('\n').length }} 行
+          </p>
           <button
-            @click="addRule"
-            class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm"
+            v-if="stringInput"
+            @click="stringInput = ''"
+            class="text-xs text-muted-foreground hover:text-destructive underline transition-colors"
           >
-            + 添加规则组
+            清空
           </button>
         </div>
-
-        <!-- 内置规则展示 -->
-        <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-          <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（点击添加）：</p>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="preset in presets"
-              :key="preset.name"
-              @click="addPreset(preset)"
-              class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium"
-            >
-              {{ preset.name }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 规则组列表 -->
-        <div
-          v-for="(ruleGroup, index) in ruleGroups"
-          :key="ruleGroup.id"
-          draggable="true"
-          @dragstart="onRuleDragStart(index)"
-          @dragover.prevent="onRuleDragOver(index)"
-          @dragleave="onRuleDragLeave(index)"
-          @drop="onRuleDrop(index)"
-          @dragend="onRuleDragEnd"
-          class="mb-3 p-3 bg-muted/50 border border-border rounded-lg transition-all cursor-move"
-          :class="ruleDragOverIndex === index ? 'rule-drag-over' : ''"
-        >
-
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-muted-foreground cursor-grab text-sm">⋮⋮</span>
-              <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
-            </div>
-            <button
-              @click="removeRule(index)"
-              class="text-destructive hover:text-destructive/80 transition-colors text-xs"
-            >
-              ✕ 删除
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
-            <div>
-              <label class="block text-xs font-medium mb-1 text-foreground">正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></label>
-              <textarea
-                v-model="ruleGroup.regex"
-                rows="4"
-                placeholder="例如:&#10;#tag&#10;\[\[(.+?)\]\]"
-                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
-              ></textarea>
-            </div>
-            <div class="md:w-16">
-              <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
-              <input
-                v-model="ruleGroup.flags"
-                type="text"
-                placeholder="g"
-                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center"
-              >
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium mb-1 text-foreground">替换为 <span class="text-muted-foreground font-normal">(与正则一一对应，支持 \n \t 转义)</span></label>
-            <textarea
-              v-model="ruleGroup.replacement"
-              rows="4"
-              placeholder="例如:&#10;#new-tag&#10;[[$1]]"
-              class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"
-            ></textarea>
-          </div>
-        </div>
       </div>
 
-      <!-- 3. 操作按钮 -->
+      <rule-groups-editor
+        :groups="ruleGroups"
+        :presets="presets"
+        title="规则组"
+      ></rule-groups-editor>
+
       <div class="flex flex-wrap gap-4 mb-6">
         <button
           @click="copyResult"
-          :disabled="!stringPreview || !stringPreview.changed"
+          :disabled="!stringPreview"
           class="px-5 py-2.5 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm font-medium"
         >
-          📋 复制结果
+          📋 复制
         </button>
       </div>
 
-      <!-- 4. Diff 预览（复用 DiffView 组件） -->
+      <!-- 处理结果 -->
+      <div
+        v-if="stringPreview"
+        class="mb-6 border border-border rounded-lg overflow-hidden"
+      >
+        <div class="px-5 py-3 border-b border-border bg-card">
+          <h3 class="font-bold text-foreground">处理后的字符串</h3>
+        </div>
+        <pre class="p-4 bg-muted/30 text-foreground font-mono text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto">{{ stringPreview.newContent }}</pre>
+      </div>
+
+      <!-- Diff -->
       <div
         v-if="stringPreview"
         class="border border-border rounded-lg bg-muted/30 overflow-hidden"
@@ -717,21 +510,13 @@
         >
         </diff-view>
       </div>
-
-      <p
-        v-if="stringMessage"
-        class="mt-6 text-sm font-bold p-3 rounded-md"
-        :class="stringMessageType === 'success' ? 'bg-secondary text-secondary-foreground' : 'bg-destructive/10 text-destructive'"
-      >
-        {{ stringMessage }}
-      </p>
     </div>
   </div>
 
   <script>
-    const { createApp, ref, computed, watch } = Vue;
+    const { createApp, ref, watch } = Vue;
 
-    /* ---------- DiffView 组件（复用） ---------- */
+    /* ================= DiffView 组件 ================= */
     const DiffView = {
       props: {
         rows: { type: Array, required: true },
@@ -744,7 +529,6 @@
       computed: {
         visibleRows() {
           if (!this.onlyDiff) return this.rows;
-
           const CTX = 2;
           const keep = new Set();
           this.rows.forEach((r, i) => {
@@ -752,7 +536,6 @@
               for (let k = Math.max(0, i - CTX); k <= Math.min(this.rows.length - 1, i + CTX); k++) keep.add(k);
             }
           });
-
           const out = [];
           let gap = 0;
           this.rows.forEach((r, i) => {
@@ -775,7 +558,7 @@
             <span class="text-xs font-mono text-chart-5">+ {{ addCount }} 行</span>
             <div v-if="matchCounts && matchCounts.length > 0" class="flex flex-wrap gap-2">
               <span v-for="(count, idx) in matchCounts" :key="idx" class="text-xs px-2 py-0.5 bg-accent text-accent-foreground rounded">
-                规则{{ idx + 1 }}: {{ count }}处
+                规则组{{ idx + 1 }}: {{ count }}处
               </span>
             </div>
             <label class="ml-auto flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
@@ -810,7 +593,133 @@
       `
     };
 
-    /* ---------- 文本文件扩展名白名单 ---------- */
+    /* ================= RuleGroupsEditor 组件（三个 tab 复用） ================= */
+    let ruleIdCounter = 0;
+    const RuleGroupsEditor = {
+      props: {
+        groups: { type: Array, required: true },
+        presets: { type: Array, required: true },
+        title: { type: String, default: '规则组' }
+      },
+      data() {
+        return { dragIndex: null, dragOverIndex: null };
+      },
+      methods: {
+        add() {
+          this.groups.push({ id: ++ruleIdCounter, regex: '', flags: 'g', replacement: '', unescape: false });
+        },
+        remove(i) {
+          this.groups.splice(i, 1);
+        },
+        addPreset(p) {
+          this.groups.push({
+            id: ++ruleIdCounter,
+            regex: p.regex,
+            flags: p.flags,
+            replacement: p.replacement,
+            unescape: !!p.unescape
+          });
+        },
+        onDragStart(i) { this.dragIndex = i; },
+        onDragOver(i) {
+          if (this.dragIndex === null || this.dragIndex === i) return;
+          this.dragOverIndex = i;
+        },
+        onDragLeave(i) {
+          if (this.dragOverIndex === i) this.dragOverIndex = null;
+        },
+        onDrop(i) {
+          if (this.dragIndex !== null && this.dragIndex !== i) {
+            const item = this.groups.splice(this.dragIndex, 1)[0];
+            this.groups.splice(i, 0, item);
+          }
+          this.dragIndex = null;
+          this.dragOverIndex = null;
+        },
+        onDragEnd() {
+          this.dragIndex = null;
+          this.dragOverIndex = null;
+        }
+      },
+      template: `
+        <div class="mb-6">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-foreground">{{ title }}</h2>
+            <button @click="add" class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm">
+              + 添加规则组
+            </button>
+          </div>
+
+          <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
+            <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（点击添加）：</p>
+            <div class="flex flex-wrap gap-2">
+              <button v-for="p in presets" :key="p.name" @click="addPreset(p)"
+                class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium">
+                {{ p.name }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="groups.length === 0" class="py-6 text-center text-sm text-muted-foreground border border-dashed border-border rounded-lg">
+            暂无规则组，请点击上方按钮添加
+          </div>
+
+          <div v-for="(g, index) in groups" :key="g.id"
+            @dragover.prevent="onDragOver(index)"
+            @dragleave="onDragLeave(index)"
+            @drop.prevent="onDrop(index)"
+            class="mb-3 p-3 bg-muted/50 border border-border rounded-lg transition-all"
+            :class="dragOverIndex === index ? 'rule-drag-over' : ''">
+
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span draggable="true" @dragstart="onDragStart(index)" @dragend="onDragEnd"
+                  class="text-muted-foreground cursor-grab active:cursor-grabbing text-sm select-none px-1"
+                  title="按住此处拖拽排序">⋮⋮</span>
+                <span class="text-sm font-medium text-foreground">规则组 {{ index + 1 }}</span>
+              </div>
+              <button @click="remove(index)" class="text-destructive hover:text-destructive/80 transition-colors text-xs">
+                ✕ 删除
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
+              <div>
+                <label class="block text-xs font-medium mb-1 text-foreground">
+                  正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span>
+                </label>
+                <textarea v-model="g.regex" rows="4"
+                  placeholder="例如:&#10;#tag&#10;\\[\\[(.+?)\\]\\]"
+                  class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"></textarea>
+              </div>
+              <div class="md:w-16">
+                <label class="block text-xs font-medium mb-1 text-foreground">Flags</label>
+                <input v-model="g.flags" type="text" placeholder="g"
+                  class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs text-center">
+              </div>
+            </div>
+
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label class="block text-xs font-medium text-foreground">
+                  替换为 <span class="text-muted-foreground font-normal">(与正则逐行对应；$$ 表示字面 $)</span>
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none"
+                  title="勾选后 \\n \\t \\r 会转成真实空白字符，替换串有多行的情况下一般不得不用；但处理 LaTeX 时请保持关闭，否则 \\times \\neq 等会被破坏">
+                  <input type="checkbox" v-model="g.unescape" class="accent-[var(--primary)] w-3.5 h-3.5">
+                  解析 \\n \\t \\r 转义
+                </label>
+              </div>
+              <textarea v-model="g.replacement" rows="4"
+                placeholder="例如:&#10;#new-tag&#10;[[$1]]"
+                class="w-full px-2.5 py-1.5 bg-input text-foreground border border-border rounded-md focus:ring-2 focus:ring-ring outline-none font-mono text-xs placeholder:text-muted-foreground/50 transition-shadow resize-y"></textarea>
+            </div>
+          </div>
+        </div>
+      `
+    };
+
+    /* ================= 文本文件白名单 ================= */
     const TEXT_EXTENSIONS = new Set([
       'md', 'markdown', 'txt', 'text', 'rst', 'adoc', 'org', 'tex', 'bib',
       'json', 'csv', 'tsv', 'xml', 'yaml', 'yml', 'toml', 'ini', 'conf', 'config',
@@ -834,27 +743,30 @@
     function isTextFile(name) {
       const lower = name.toLowerCase();
       const dotIndex = lower.lastIndexOf('.');
-      if (dotIndex === -1 || dotIndex === 0) {
-        if (dotIndex === 0) {
-          // .gitignore, .env 等
-          const ext = lower.slice(1);
-          return TEXT_EXTENSIONS.has(ext) || TEXT_BASENAMES.has(ext);
-        }
-        return TEXT_BASENAMES.has(lower);
+      if (dotIndex === -1) return TEXT_BASENAMES.has(lower);
+      if (dotIndex === 0) {
+        const ext = lower.slice(1);
+        return TEXT_EXTENSIONS.has(ext) || TEXT_BASENAMES.has(ext);
       }
-      const ext = lower.slice(dotIndex + 1);
-      return TEXT_EXTENSIONS.has(ext);
+      return TEXT_EXTENSIONS.has(lower.slice(dotIndex + 1));
     }
 
-    // 注意这里eta（η）要排zeta（ζ）和theta（θ）前面，因为串行替代
+    // TODO: 这个思路可能不是很好，以后考虑单独做一个UI实现这个能力
+    const XHS_SUFFIX = [
+      '这篇笔记在【小红书】等你发现',
+      '这篇内容在【小红书】候着你',
+      '【小红书】里有答案，快去围观',
+      '直达【小红书】看看这篇分享',
+      '把文本复制好，来【小红书】看看这篇笔记吧！',
+    ].map((s) => ` \\n${s}~`).join('|');
+    // TODO: 似乎这里eta（η）不再需要排zeta（ζ）和theta（θ）前面，即使有串行替代？
     const UNICODE_MATH_SYMBOL = 'α\nβ\nγ\nδ\nε\nη\nζ\nθ\nι\nκ\nλ\nμ\nν\nξ\nο\nπ\nρ\nσ\nτ\nυ\nφ\nχ\nψ\nω\n∑\n∫\n∂\n∞';
-    // TODO: 这里因为“替换为”支持转义，导致 \theta 会再次替换为`\t`和heta，不符合预期，暂时不知道怎么解决
     const LATEX_MATH_SYMBOL = '\\alpha\n\\beta\n\\gamma\n\\delta\n\\epsilon\n\\eta\n\\zeta\n\\theta\n\\iota\n\\kappa\n\\lambda\n\\mu\n\\nu\n\\xi\n\\omicron\n\\pi\n\\rho\n\\sigma\n\\tau\n\\upsilon\n\\phi\n\\chi\n\\psi\n\\omega\n\\sum\n\\int\n\\partial\n\\infty';
-    /* ---------- 内置规则组 ---------- */
+    /* ================= 内置规则组 ================= */
     const PRESETS = [
       {
         name: '去除"小红书"后缀',
-        regex: ' \\n这篇笔记在【小红书】等你发现~| \\n这篇内容在【小红书】候着你~| \\n【小红书】里有答案，快去围观~',
+        regex: XHS_SUFFIX,
         flags: 'g',
         replacement: ''
       },
@@ -874,13 +786,15 @@
         name: '去掉粉笔app逐字稿段落开头的空格',
         regex: '\\n       ',
         flags: 'g',
-        replacement: '\\n\\n'
+        replacement: '\\n\\n',
+        unescape: true,
       },
       {
         name: '清除连续多余的空行',
         regex: '\\n{3,}',
         flags: 'g',
-        replacement: '\\n\\n'
+        replacement: '\\n\\n',
+        unescape: true,
       },
       {
         name: '清除零宽字符',
@@ -892,7 +806,8 @@
         name: 'CRLF转LF',
         regex: '\\r\\n',
         flags: 'g',
-        replacement: '\\n'
+        replacement: '\\n',
+        unescape: true,
       },
       {
         name: '中英文之间自动加空格',
@@ -901,6 +816,21 @@
         replacement: '$1 $2\n$1 $2'
       },
       {
+        // 保守版：要求两侧都有空白；内部不含 $、不跨行；保护块级 $$
+        name: '行内LaTeX公式空格清理(保守版)',
+        regex: '(?<!\\$)\\$[ \\t]+([^$\\n]*?)[ \\t]+\\$(?!\\$)',
+        flags: 'g',
+        replacement: '$$$1$$'
+      },
+      {
+        // 单侧空格也清理（两条规则，替换均为一个字面 $），更为激进但不安全
+        name: '行内LaTeX空格清理(含单侧)',
+        regex: '(?<!\\$)\\$[ \\t]+(?=[^ \\t$\\n])\n(?<=[^ \\t$\\n])[ \\t]+\\$(?!\\$)',
+        flags: 'g',
+        replacement: '$$\n$$'
+      },
+      {
+        // unescape 必须为 false，否则 \times \neq \to \rho 会被转义破坏
         name: 'Unicode数学符号转LaTeX',
         regex: UNICODE_MATH_SYMBOL,
         flags: 'g',
@@ -912,9 +842,15 @@
         flags: 'g',
         replacement: UNICODE_MATH_SYMBOL
       },
+      {
+        name: 'slidev-math-videos',
+        regex: '汉斯\na1\na2\na3\nC n i\nC n k\na n\nx n\ny n\n二分之一\n三分之一\n谢谢观看',
+        flags: 'g',
+        replacement: 'Hans\na_(1)\na_(2)\na_(3)\nC(n, i)\nC(n, k)\na_(n)\nx_(n)\ny_(n)\n1/2\n1/3\n谢谢观看~'
+      },
     ];
 
-    /* ---------- 零依赖行级 Diff ---------- */
+    /* ================= 行级 Diff ================= */
     function diffLines(oldText, newText) {
       const a = oldText.split('\n');
       const b = newText.split('\n');
@@ -969,306 +905,268 @@
       return rows;
     }
 
-    /* ---------- 解析转义序列 ---------- */
+    /* ================= 转义解析（单次扫描，顺序正确） ================= */
     function parseEscapes(str) {
-      return str
-        .replace(/\\n/g, '\n')
-        .replace(/\\t/g, '\t')
-        .replace(/\\r/g, '\r')
-        .replace(/\\\\/g, '\\');
+      return str.replace(/\\([ntr\\$])/g, (_, c) => {
+        switch (c) {
+          case 'n': return '\n';
+          case 't': return '\t';
+          case 'r': return '\r';
+          case '\\': return '\\';
+          case '$': return '$$'; // 交给 String.replace 解释为字面 $
+          default: return _;
+        }
+      });
     }
 
-    /* ---------- 多规则组串行执行（组内多规则） ---------- */
+    /* ================= 规则执行：组间串行 + 组内串行 ================= */
     function applyRules(content, ruleGroups) {
-      if (ruleGroups.length === 0) {
-        return { result: content, matchCounts: [] };
-      }
-
       let result = content;
       const matchCounts = [];
 
       for (let g = 0; g < ruleGroups.length; g++) {
         const group = ruleGroups[g];
         const regexLines = group.regex.split('\n');
-        const replacementLines = group.replacement.split('\n');
+        const replLines = group.replacement.split('\n');
         const flags = group.flags || 'g';
-
-        if (regexLines.length === 0) {
-          matchCounts.push(0);
-          continue;
-        }
+        let groupMatches = 0;
 
         for (let i = 0; i < regexLines.length; i++) {
-          const regexLine = regexLines[i];
-          const repl = i < replacementLines.length ? replacementLines[i] : '';
+          // 保留原始索引，避免空行导致正则/替换错位
+          if (!regexLines[i]) continue;
+          const repl = i < replLines.length ? replLines[i] : '';
 
           let regex;
           try {
-            regex = new RegExp(regexLine, flags);
+            regex = new RegExp(regexLines[i], flags);
           } catch (e) {
-            throw new Error(`规则组 ${g + 1} 第 ${i + 1} 行正则语法错误: ${e.message}`);
+            throw new Error(`规则组 ${g + 1} 第 ${i + 1} 行正则语法错误：${e.message}`);
           }
 
-          const matches = result.match(regex) || [];
-          matchCounts.push(matches.length);
-
-          const parsedRepl = parseEscapes(repl);
-          result = result.replace(regex, parsedRepl);
+          const matches = result.match(regex);
+          groupMatches += matches ? matches.length : 0;
+          result = result.replace(regex, group.unescape ? parseEscapes(repl) : repl);
         }
+
+        matchCounts.push(groupMatches);
       }
 
       return { result, matchCounts };
     }
 
+    function buildPreview(content, ruleGroups) {
+      const { result: newContent, matchCounts } = applyRules(content, ruleGroups);
+      const changed = newContent !== content;
+      const rows = changed ? diffLines(content, newContent) : [];
+      return {
+        newContent,
+        rows,
+        changed,
+        matchCounts,
+        addCount: rows.filter(r => r.type === 'add').length,
+        delCount: rows.filter(r => r.type === 'del').length
+      };
+    }
+
+    function hasRule(groups) {
+      return groups.length > 0 && groups.some(g => g.regex);
+    }
+
+    /* ================= 剪贴板（带降级） ================= */
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) { /* 继续降级 */ }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /* ================= 主应用 ================= */
     const app = createApp({
       setup() {
         const mode = ref('single');
 
-        let ruleIdCounter = 0;
-        const ruleGroups = ref([{
-          id: ++ruleIdCounter,
-          regex: '',
-          flags: 'g',
-          replacement: ''
-        }]);
+        /* ---------- Toast ---------- */
+        const toasts = ref([]);
+        let toastId = 0;
 
-        const presets = PRESETS;
-
-        /* ================= 规则组管理 ================= */
-        function addRule() {
-          ruleGroups.value.push({
-            id: ++ruleIdCounter,
-            regex: '',
-            flags: 'g',
-            replacement: ''
-          });
-        }
-
-        function removeRule(index) {
-          ruleGroups.value.splice(index, 1);
-        }
-
-        function addPreset(preset) {
-          ruleGroups.value.push({
-            id: ++ruleIdCounter,
-            regex: preset.regex,
-            flags: preset.flags,
-            replacement: preset.replacement
-          });
-        }
-
-        /* ================= 规则组拖拽排序 ================= */
-        const ruleDragIndex = ref(null);
-        const ruleDragOverIndex = ref(null);
-
-        function onRuleDragStart(index) {
-          ruleDragIndex.value = index;
-        }
-
-        function onRuleDragOver(index) {
-          if (ruleDragIndex.value === null || ruleDragIndex.value === index) return;
-          ruleDragOverIndex.value = index;
-        }
-
-        function onRuleDragLeave(index) {
-          if (ruleDragOverIndex.value === index) {
-            ruleDragOverIndex.value = null;
+        function dismissToast(id) {
+          const i = toasts.value.findIndex(t => t.id === id);
+          if (i >= 0) {
+            clearTimeout(toasts.value[i].timer);
+            toasts.value.splice(i, 1);
           }
         }
 
-        function onRuleDrop(index) {
-          if (ruleDragIndex.value === null || ruleDragIndex.value === index) {
-            ruleDragIndex.value = null;
-            ruleDragOverIndex.value = null;
+        function toast(text, type = 'success') {
+          const duration = type === 'error' ? 6000 : 3000;
+          const last = toasts.value[toasts.value.length - 1];
+          // 相同内容去重，仅重置计时器（防止实时预览报错刷屏）
+          if (last && last.text === text && last.type === type) {
+            clearTimeout(last.timer);
+            last.timer = setTimeout(() => dismissToast(last.id), duration);
             return;
           }
-
-          const item = ruleGroups.value.splice(ruleDragIndex.value, 1)[0];
-          ruleGroups.value.splice(index, 0, item);
-
-          ruleDragIndex.value = null;
-          ruleDragOverIndex.value = null;
+          const id = ++toastId;
+          const item = { id, text, type, timer: null };
+          item.timer = setTimeout(() => dismissToast(id), duration);
+          toasts.value.push(item);
+          while (toasts.value.length > 4) {
+            const old = toasts.value.shift();
+            clearTimeout(old.timer);
+          }
         }
 
-        function onRuleDragEnd() {
-          ruleDragIndex.value = null;
-          ruleDragOverIndex.value = null;
-        }
+        /* ---------- 规则组（三个模式共享） ---------- */
+        const ruleGroups = ref([
+          { id: ++ruleIdCounter, regex: '', flags: 'g', replacement: '', unescape: false }
+        ]);
+        const presets = PRESETS;
 
-        /* ================= 模式一：目录批量处理 ================= */
+        /* ---------- 模式一：目录批量处理 ---------- */
         const dirHandle = ref(null);
         const files = ref([]);
         const previews = ref([]);
-        const message = ref('');
-        const messageType = ref('success');
         const isDirDragging = ref(false);
 
         async function selectDirectory() {
           if (!window.showDirectoryPicker) {
-            message.value = '当前浏览器不支持文件夹选择器qwq，请使用 Chrome / Edge / Opera （参考： https://caniuse.com/mdn-api_window_showdirectorypicker ）';
-            messageType.value = 'error';
-            return;
+            return toast('当前浏览器不支持文件夹选择器qwq，请使用 Chrome / Edge / Opera （参考： https://caniuse.com/mdn-api_window_showdirectorypicker ）', 'error');
           }
           try {
-            dirHandle.value = await window.showDirectoryPicker({ mode: 'readwrite' });
+            const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            dirHandle.value = handle;
             files.value = [];
-            await readDirectory(dirHandle.value, '');
-            message.value = `成功加载 ${files.value.length} 个文本文件。`;
-            messageType.value = 'success';
+            previews.value = [];
+            await readDirectory(handle, '');
+            toast(`已加载 ${files.value.length} 个文本文件`);
           } catch (err) {
-            if (err.name !== 'AbortError') console.error(err);
+            if (err.name !== 'AbortError') toast('打开目录失败：' + err.message, 'error');
           }
         }
 
         async function onDirectoryDrop(e) {
           isDirDragging.value = false;
-          const items = Array.from(e.dataTransfer.items || []);
-          const item = items.find(it => it.kind === 'file');
-          if (!item) {
-            message.value = '未检测到可拖入的项目。';
-            messageType.value = 'error';
-            return;
-          }
-
+          const item = Array.from(e.dataTransfer.items || []).find(it => it.kind === 'file');
+          if (!item) return toast('未检测到可拖入的项目', 'error');
           if (typeof item.getAsFileSystemHandle !== 'function') {
-            message.value = '当前浏览器不支持拖拽目录，请使用 Chrome / Edge / Opera ，或改用点击选择。';
-            messageType.value = 'error';
-            return;
+            return toast('当前浏览器不支持拖拽目录，请使用 Chrome / Edge / Opera ，或改用点击选择。', 'error');
           }
-
           try {
             const handle = await item.getAsFileSystemHandle();
-            if (handle.kind !== 'directory') {
-              message.value = '请拖入文件夹，而不是文件。单文件请切换到「单文件处理」模式。';
-              messageType.value = 'error';
-              return;
+            if (!handle || handle.kind !== 'directory') {
+              return toast('请拖入文件夹而不是文件；单文件请切换到「单文件处理」', 'error');
             }
             dirHandle.value = handle;
             files.value = [];
+            previews.value = [];
             await readDirectory(handle, '');
-            message.value = `成功加载 ${files.value.length} 个文本文件。`;
-            messageType.value = 'success';
+            toast(`已加载 ${files.value.length} 个文本文件`);
           } catch (err) {
-            console.error(err);
-            message.value = '读取目录失败：' + err.message;
-            messageType.value = 'error';
+            toast('读取目录失败：' + err.message, 'error');
           }
         }
 
         async function readDirectory(handle, path) {
+          const skip = new Set(['.git', '.obsidian', 'node_modules', '.trash', '.trash-files']);
           for await (const entry of handle.values()) {
             const currentPath = path ? `${path}/${entry.name}` : entry.name;
             if (entry.kind === 'file') {
-              if (isTextFile(entry.name)) {
-                files.value.push({ handle: entry, path: currentPath });
-              }
-            } else if (entry.kind === 'directory') {
-              // 跳过常见的非文本目录，避免误入
-              const skip = new Set(['.git', '.obsidian', 'node_modules', '.trash', '.trash-files']);
-              if (!skip.has(entry.name)) {
-                await readDirectory(entry, currentPath);
-              }
+              if (isTextFile(entry.name)) files.value.push({ handle: entry, path: currentPath });
+            } else if (entry.kind === 'directory' && !skip.has(entry.name)) {
+              await readDirectory(entry, currentPath);
             }
           }
         }
 
         async function previewChanges() {
-          if (ruleGroups.value.length === 0 || ruleGroups.value.every(g => !g.regex)) {
-            message.value = '请至少添加一条规则。';
-            messageType.value = 'error';
-            return;
-          }
+          if (!hasRule(ruleGroups.value)) return toast('请至少填写一条正则规则', 'error');
           previews.value = [];
-
-          for (const file of files.value) {
-            const originalFile = await file.handle.getFile();
-            const content = await originalFile.text();
-
-            try {
-              const { result: newContent, matchCounts } = applyRules(content, ruleGroups.value);
-
-              if (newContent !== content) {
-                const rows = diffLines(content, newContent);
+          try {
+            for (const file of files.value) {
+              const f = await file.handle.getFile();
+              const content = await f.text();
+              const pv = buildPreview(content, ruleGroups.value);
+              if (pv.changed) {
                 previews.value.push({
                   path: file.path,
                   handle: file.handle,
                   originalContent: content,
-                  newContent: newContent,
-                  matchCounts: matchCounts,
-                  rows: rows,
-                  delCount: rows.filter(r => r.type === 'del').length,
-                  addCount: rows.filter(r => r.type === 'add').length,
-                  onlyDiff: true
+                  onlyDiff: true,
+                  ...pv
                 });
               }
-            } catch (e) {
-              message.value = e.message;
-              messageType.value = 'error';
-              return;
             }
+            if (previews.value.length === 0) toast('没有文件需要修改', 'info');
+            else toast(`预览完成，发现 ${previews.value.length} 个文件需要修改`);
+          } catch (err) {
+            toast(err.message, 'error');
           }
+        }
 
-          message.value = `预览完成，发现 ${previews.value.length} 个文件需要修改。`;
-          messageType.value = 'success';
+        async function ensureWritePermission(handle) {
+          const opts = { mode: 'readwrite' };
+          let perm = handle.queryPermission ? await handle.queryPermission(opts) : 'granted';
+          if (perm !== 'granted') perm = await handle.requestPermission(opts);
+          if (perm !== 'granted') throw new Error('未获得写入授权');
         }
 
         async function applySinglePreview(index) {
           const p = previews.value[index];
           if (!p) return;
-
           try {
-            const opts = { mode: 'readwrite' };
-            let perm = p.handle.queryPermission ? await p.handle.queryPermission(opts) : 'granted';
-            if (perm !== 'granted') {
-              perm = await p.handle.requestPermission(opts);
-            }
-            if (perm !== 'granted') throw new Error('未获得写入授权');
-
+            await ensureWritePermission(p.handle);
             const writable = await p.handle.createWritable();
             await writable.write(p.newContent);
             await writable.close();
-
             previews.value.splice(index, 1);
-            message.value = `✅ 已成功写入「${p.path}」。`;
-            messageType.value = 'success';
+            toast(`已成功写入「${p.path}」`);
           } catch (err) {
-            console.error(err);
-            message.value = '写入失败：' + err.message;
-            messageType.value = 'error';
+            toast(`写入「${p.path}」失败：${err.message}`, 'error');
           }
         }
 
         async function applyAllChanges() {
-          let successCount = 0;
+          let ok = 0, fail = 0;
           for (let i = previews.value.length - 1; i >= 0; i--) {
             const p = previews.value[i];
             try {
+              await ensureWritePermission(p.handle);
               const writable = await p.handle.createWritable();
               await writable.write(p.newContent);
               await writable.close();
-              successCount++;
               previews.value.splice(i, 1);
+              ok++;
             } catch (err) {
               console.error(`写入 ${p.path} 失败:`, err);
+              fail++;
             }
           }
-          message.value = `成功写入 ${successCount} 个文件！`;
-          messageType.value = 'success';
+          if (fail === 0) toast(`成功写入 ${ok} 个文件`);
+          else toast(`写入完成：成功 ${ok} 个，失败 ${fail} 个`, 'error');
         }
 
-        /* ================= 模式二：单文件处理 ================= */
+        /* ---------- 模式二：单文件 ---------- */
         const isDragging = ref(false);
         const singleFile = ref(null);
         const singlePreview = ref(null);
-        const singleMessage = ref('');
-        const singleMessageType = ref('success');
         const onlyDiff = ref(true);
         const isWriting = ref(false);
-
-        function setSingleMsg(text, type = 'success') {
-          singleMessage.value = text;
-          singleMessageType.value = type;
-        }
 
         function formatSize(bytes) {
           if (bytes < 1024) return bytes + ' B';
@@ -1281,8 +1179,7 @@
           if (!f) throw new Error('无法读取文件');
           const content = await f.text();
           if (content.includes('\u0000')) {
-            setSingleMsg('这看起来是二进制文件，已拒绝载入。请选择纯文本文件。', 'error');
-            return;
+            return toast('这看起来是二进制文件，已拒绝载入。请选择纯文本文件。', 'error');
           }
           singleFile.value = {
             name: f.name,
@@ -1293,73 +1190,58 @@
             lineCount: content.split('\n').length
           };
           singlePreview.value = null;
-          setSingleMsg(
-            handle
-              ? `已载入「${f.name}」，可直接写回原文件。`
-              : `已载入「${f.name}」，但当前浏览器不支持拖拽写回，修改结果将以副本下载。`,
-            handle ? 'success' : 'error'
-          );
-
-          if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
-            setTimeout(() => previewSingle(), 50);
-          }
+          if (handle) toast(`已载入「${f.name}」，可直接写回原文件`);
+          else toast(`已载入「${f.name}」，但当前浏览器不支持拖拽写回，修改结果将以副本下载。`, 'info');
+          if (hasRule(ruleGroups.value)) previewSingle();
         }
 
         async function onFileDrop(e) {
           isDragging.value = false;
-          const items = Array.from(e.dataTransfer.items || []);
-          const item = items.find(it => it.kind === 'file');
+          const item = Array.from(e.dataTransfer.items || []).find(it => it.kind === 'file');
           if (!item) {
             const f = e.dataTransfer.files && e.dataTransfer.files[0];
-            if (f) { try { await loadSingleFile(null, f); } catch (err) { setSingleMsg(err.message, 'error'); } }
+            if (f) {
+              try { await loadSingleFile(null, f); }
+              catch (err) { toast('读取文件失败：' + err.message, 'error'); }
+            }
             return;
           }
-
-          const handlePromise = (typeof item.getAsFileSystemHandle === 'function')
-            ? item.getAsFileSystemHandle()
-            : null;
+          // 必须在任何 await 之前同步调用
+          const handlePromise = typeof item.getAsFileSystemHandle === 'function'
+            ? item.getAsFileSystemHandle() : null;
           const fallbackFile = item.getAsFile();
-
           try {
             const handle = handlePromise ? await handlePromise : null;
             if (handle && handle.kind === 'directory') {
-              setSingleMsg('拖入的是文件夹，请切换到「目录批量处理」模式。', 'error');
-              return;
+              return toast('拖入的是文件夹，请切换到「目录批量处理」模式。', 'error');
             }
             await loadSingleFile(handle, fallbackFile);
           } catch (err) {
-            console.error(err);
             try { await loadSingleFile(null, fallbackFile); }
-            catch (e2) { setSingleMsg('读取文件失败：' + err.message, 'error'); }
+            catch (e2) { toast('读取文件失败：' + err.message, 'error'); }
           }
         }
 
         async function pickSingleFile() {
           if (!window.showOpenFilePicker) {
-            setSingleMsg('当前浏览器不支持文件选择器qwq，请使用 Chrome / Edge / Opera （参考： https://caniuse.com/mdn-api_window_showopenfilepicker ）', 'error');
-            return;
+            return toast('当前浏览器不支持文件选择器qwq，请使用 Chrome / Edge / Opera （参考： https://caniuse.com/mdn-api_window_showopenfilepicker ）', 'error');
           }
           try {
             const [handle] = await window.showOpenFilePicker({ multiple: false });
             await loadSingleFile(handle, null);
           } catch (err) {
-            if (err.name !== 'AbortError') setSingleMsg('打开文件失败：' + err.message, 'error');
+            if (err.name !== 'AbortError') toast('打开文件失败：' + err.message, 'error');
           }
         }
 
         function resetSingle() {
           singleFile.value = null;
           singlePreview.value = null;
-          singleMessage.value = '';
         }
 
         async function previewSingle() {
           if (!singleFile.value) return;
-          if (ruleGroups.value.length === 0 || ruleGroups.value.every(g => !g.regex)) {
-            singlePreview.value = null;
-            return;
-          }
-
+          if (!hasRule(ruleGroups.value)) { singlePreview.value = null; return; }
           try {
             const fresh = singleFile.value.handle
               ? await singleFile.value.handle.getFile()
@@ -1368,28 +1250,10 @@
             singleFile.value.content = content;
             singleFile.value.size = fresh.size;
             singleFile.value.lineCount = content.split('\n').length;
-
-            const { result: newContent, matchCounts } = applyRules(content, ruleGroups.value);
-            const changed = newContent !== content;
-            const rows = changed ? diffLines(content, newContent) : [];
-
-            singlePreview.value = {
-              newContent,
-              rows,
-              changed,
-              matchCounts,
-              addCount: rows.filter(r => r.type === 'add').length,
-              delCount: rows.filter(r => r.type === 'del').length
-            };
-
-            if (changed) {
-              setSingleMsg('预览已更新，请确认差异后再写入。', 'success');
-            } else {
-              setSingleMsg('没有匹配到任何内容，文件无需修改。', 'success');
-            }
+            singlePreview.value = buildPreview(content, ruleGroups.value);
           } catch (err) {
             singlePreview.value = null;
-            setSingleMsg(err.message, 'error');
+            toast(err.message, 'error');
           }
         }
 
@@ -1406,160 +1270,91 @@
             a.download = sf.name;
             a.click();
             URL.revokeObjectURL(url);
-            setSingleMsg('已下载修改后的副本（原文件未被改动）。', 'success');
-            return;
+            return toast('已下载修改后的副本（原文件未改动）', 'info');
           }
 
           isWriting.value = true;
           try {
-            const opts = { mode: 'readwrite' };
-            let perm = sf.handle.queryPermission ? await sf.handle.queryPermission(opts) : 'granted';
-            if (perm !== 'granted') {
-              perm = await sf.handle.requestPermission(opts);
-            }
-            if (perm !== 'granted') throw new Error('未获得写入授权');
-
+            await ensureWritePermission(sf.handle);
             const writable = await sf.handle.createWritable();
             await writable.write(pv.newContent);
             await writable.close();
-
-            const fresh = await sf.handle.getFile();
-            sf.content = await fresh.text();
-            sf.size = fresh.size;
-            sf.lineCount = sf.content.split('\n').length;
-            singlePreview.value = null;
-            setSingleMsg(`✅ 已成功写入「${sf.name}」。`, 'success');
+            toast(`已成功写入「${sf.name}」`);
+            await previewSingle();
           } catch (err) {
-            console.error(err);
-            setSingleMsg('写入失败：' + err.message, 'error');
+            toast('写入失败：' + err.message, 'error');
           } finally {
             isWriting.value = false;
           }
         }
 
-        /* ================= 模式三：字符串处理 ================= */
+        /* ---------- 模式三：字符串 ---------- */
         const stringInput = ref('');
         const stringPreview = ref(null);
-        const stringMessage = ref('');
-        const stringMessageType = ref('success');
         const stringOnlyDiff = ref(true);
 
-        function setStringMsg(text, type = 'success') {
-          stringMessage.value = text;
-          stringMessageType.value = type;
-        }
-
         function previewString() {
-          if (!stringInput.value) {
+          if (!stringInput.value || !hasRule(ruleGroups.value)) {
             stringPreview.value = null;
             return;
           }
-          if (ruleGroups.value.length === 0 || ruleGroups.value.every(g => !g.regex)) {
-            stringPreview.value = null;
-            return;
-          }
-
           try {
-            const content = stringInput.value;
-            const { result: newContent, matchCounts } = applyRules(content, ruleGroups.value);
-            const changed = newContent !== content;
-            const rows = changed ? diffLines(content, newContent) : [];
-
-            stringPreview.value = {
-              newContent,
-              rows,
-              changed,
-              matchCounts,
-              addCount: rows.filter(r => r.type === 'add').length,
-              delCount: rows.filter(r => r.type === 'del').length
-            };
-
-            if (changed) {
-              setStringMsg('预览已更新，可直接复制。', 'success');
-            } else {
-              setStringMsg('没有匹配到任何内容，无需修改。', 'success');
-            }
+            stringPreview.value = buildPreview(stringInput.value, ruleGroups.value);
           } catch (err) {
             stringPreview.value = null;
-            setStringMsg(err.message, 'error');
+            toast(err.message, 'error');
           }
         }
 
         async function copyResult() {
           const pv = stringPreview.value;
-          if (!pv || !pv.changed) return;
-
-          try {
-            await navigator.clipboard.writeText(pv.newContent);
-            setStringMsg('✅ 已复制到剪贴板！', 'success');
-          } catch (err) {
-            console.error(err);
-            setStringMsg('复制失败：' + err.message, 'error');
-          }
+          if (!pv) return;
+          const ok = await copyText(pv.newContent);
+          if (ok) toast('已复制到剪贴板！');
+          else toast('复制失败，请手动选中结果文本复制', 'error');
         }
 
-        /* ================= 实时预览 ================= */
+        /* ---------- 实时预览（统一防抖） ---------- */
         let debounceTimer = null;
+        function schedulePreview(fn, delay) {
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(fn, delay);
+        }
 
-        // 单文件模式：监听规则组变化
         watch(
           () => JSON.stringify(ruleGroups.value),
           () => {
-            if (mode.value === 'single' && singleFile.value) {
-              clearTimeout(debounceTimer);
-              debounceTimer = setTimeout(() => {
-                previewSingle();
-              }, 400);
-            } else if (mode.value === 'string' && stringInput.value) {
-              clearTimeout(debounceTimer);
-              debounceTimer = setTimeout(() => {
-                previewString();
-              }, 400);
-            }
+            if (mode.value === 'single' && singleFile.value) schedulePreview(previewSingle, 400);
+            else if (mode.value === 'string') schedulePreview(previewString, 400);
           }
         );
 
-        // 单文件模式：监听文件变化
-        watch([singleFile, mode], () => {
-          if (mode.value !== 'single' || !singleFile.value) return;
-          if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-              previewSingle();
-            }, 50);
-          }
+        watch(stringInput, () => {
+          if (mode.value === 'string') schedulePreview(previewString, 400);
         });
 
-        // 字符串模式：监听输入变化
-        watch([stringInput, mode], () => {
-          if (mode.value !== 'string' || !stringInput.value) return;
-          if (ruleGroups.value.length > 0 && ruleGroups.value.some(g => g.regex)) {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-              previewString();
-            }, 400);
-          }
+        watch([singleFile, mode], () => {
+          if (mode.value === 'single' && singleFile.value) schedulePreview(previewSingle, 50);
+          else if (mode.value === 'string') schedulePreview(previewString, 50);
         });
 
         return {
-          mode, ruleGroups, presets,
-          addRule, removeRule, addPreset,
-          ruleDragOverIndex, onRuleDragStart, onRuleDragOver, onRuleDragLeave, onRuleDrop, onRuleDragEnd,
+          mode, toasts, dismissToast,
+          ruleGroups, presets,
           // 批量
-          dirHandle, files, previews, message, messageType, isDirDragging,
+          dirHandle, files, previews, isDirDragging,
           selectDirectory, onDirectoryDrop, previewChanges, applySinglePreview, applyAllChanges,
           // 单文件
-          isDragging, singleFile, singlePreview, singleMessage, singleMessageType,
-          onlyDiff, isWriting,
-          onFileDrop, pickSingleFile, resetSingle, previewSingle, applySingle, formatSize,
+          isDragging, singleFile, singlePreview, onlyDiff, isWriting,
+          onFileDrop, pickSingleFile, resetSingle, applySingle, formatSize,
           // 字符串
-          stringInput, stringPreview, stringMessage, stringMessageType, stringOnlyDiff,
-          previewString, copyResult
+          stringInput, stringPreview, stringOnlyDiff, copyResult
         };
       }
     });
 
     app.component('DiffView', DiffView);
+    app.component('RuleGroupsEditor', RuleGroupsEditor);
     app.mount('#app');
   </script>
 </body>
