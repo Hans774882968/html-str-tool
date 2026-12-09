@@ -489,10 +489,20 @@
         v-if="stringPreview"
         class="mb-6 border border-border rounded-lg overflow-hidden"
       >
-        <div class="px-5 py-3 border-b border-border bg-card">
+        <div class="px-5 py-3 border-b border-border bg-card flex items-center justify-between">
           <h3 class="font-bold text-foreground">处理后的字符串</h3>
+          <span class="text-xs text-muted-foreground">{{ stringPreview.newContent.split('\n').length }} 行</span>
         </div>
-        <pre class="p-4 bg-muted/30 text-foreground font-mono text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto">{{ stringPreview.newContent }}</pre>
+        <div class="max-h-[24rem] overflow-auto font-mono text-xs leading-relaxed bg-muted/30">
+          <div
+            v-for="(line, idx) in stringPreview.newContent.split('\n')"
+            :key="idx"
+            class="flex items-start hover:bg-accent/20 transition-colors"
+          >
+            <span class="w-12 shrink-0 px-2 text-right opacity-50 select-none border-r border-border/60 py-0.5">{{ idx + 1 }}</span>
+            <span class="px-2 whitespace-pre-wrap break-all flex-1 py-0.5">{{ line || ' ' }}</span>
+          </div>
+        </div>
       </div>
 
       <!-- Diff -->
@@ -514,7 +524,7 @@
   </div>
 
   <script>
-    const { createApp, ref, watch } = Vue;
+    const { createApp, ref, watch, inject } = Vue;
 
     /* ================= DiffView 组件 ================= */
     const DiffView = {
@@ -596,6 +606,7 @@
     /* ================= RuleGroupsEditor 组件（三个 tab 复用） ================= */
     let ruleIdCounter = 0;
     const RuleGroupsEditor = {
+      inject: ['toast'],
       props: {
         groups: { type: Array, required: true },
         presets: { type: Array, required: true },
@@ -604,9 +615,21 @@
       data() {
         return { dragIndex: null, dragOverIndex: null };
       },
+      computed: {
+        groupedPresets() {
+          const groups = {};
+          this.presets.forEach(p => {
+            const cat = p.category || '默认';
+            if (!groups[cat]) groups[cat] = [];
+            groups[cat].push(p);
+          });
+          return groups;
+        }
+      },
       methods: {
         add() {
           this.groups.push({ id: ++ruleIdCounter, regex: '', flags: 'g', replacement: '', unescape: false });
+          this.toast('已添加空白规则组');
         },
         remove(i) {
           this.groups.splice(i, 1);
@@ -619,6 +642,7 @@
             replacement: p.replacement,
             unescape: !!p.unescape
           });
+          this.toast(`已添加规则组「${p.name}」`);
         },
         onDragStart(i) { this.dragIndex = i; },
         onDragOver(i) {
@@ -639,6 +663,9 @@
         onDragEnd() {
           this.dragIndex = null;
           this.dragOverIndex = null;
+        },
+        getLineCount(str) {
+          return str ? str.split('\n').length : 1;
         }
       },
       template: `
@@ -651,12 +678,15 @@
           </div>
 
           <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
-            <p class="text-xs font-medium text-foreground mb-2">📦 内置规则组（点击添加）：</p>
-            <div class="flex flex-wrap gap-2">
-              <button v-for="p in presets" :key="p.name" @click="addPreset(p)"
-                class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium">
-                {{ p.name }}
-              </button>
+            <p class="text-sm font-medium text-foreground mb-2">📦 内置规则组（点击添加）：</p>
+            <div v-for="(groupPresets, cat) in groupedPresets" :key="cat" class="mb-3 last:mb-0">
+              <p class="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">{{ cat }}</p>
+              <div class="flex flex-wrap gap-2">
+                <button v-for="p in groupPresets" :key="p.name" @click="addPreset(p)"
+                  class="px-2.5 py-1 bg-accent text-accent-foreground rounded-md hover:bg-accent/80 transition-all text-xs font-medium">
+                  {{ p.name }}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -685,8 +715,9 @@
 
             <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 mb-2">
               <div>
-                <label class="block text-xs font-medium mb-1 text-foreground">
-                  正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span>
+                <label class="block text-xs font-medium mb-1 text-foreground flex justify-between items-end">
+                  <span>正则表达式 <span class="text-muted-foreground font-normal">(每行一条规则)</span></span>
+                  <span class="text-muted-foreground font-mono text-xs shrink-0 ml-2">{{ getLineCount(g.regex) }} 行</span>
                 </label>
                 <textarea v-model="g.regex" rows="4"
                   placeholder="例如:&#10;#tag&#10;\\[\\[(.+?)\\]\\]"
@@ -701,10 +732,13 @@
 
             <div>
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label class="block text-xs font-medium text-foreground">
-                  替换为 <span class="text-muted-foreground font-normal">(与正则逐行对应；$$ 表示字面 $)</span>
-                </label>
-                <label class="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none"
+                <div class="flex items-end justify-between w-full md:w-auto md:flex-1">
+                  <label class="block text-xs font-medium text-foreground">
+                    替换为 <span class="text-muted-foreground font-normal">(与正则逐行对应；$$ 表示字面 $)</span>
+                  </label>
+                  <span class="text-muted-foreground font-mono text-xs shrink-0 ml-2">{{ getLineCount(g.replacement) }} 行</span>
+                </div>
+                <label class="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none shrink-0"
                   title="勾选后 \\n \\t \\r 会转成真实空白字符，替换串有多行的情况下一般不得不用；但处理 LaTeX 时请保持关闭，否则 \\times \\neq 等会被破坏">
                   <input type="checkbox" v-model="g.unescape" class="accent-[var(--primary)] w-3.5 h-3.5">
                   解析 \\n \\t \\r 转义
@@ -762,25 +796,29 @@
     // TODO: 似乎这里eta（η）不再需要排zeta（ζ）和theta（θ）前面，即使有串行替代？
     const UNICODE_MATH_SYMBOL = 'α\nβ\nγ\nδ\nε\nη\nζ\nθ\nι\nκ\nλ\nμ\nν\nξ\nο\nπ\nρ\nσ\nτ\nυ\nφ\nχ\nψ\nω\n∑\n∫\n∂\n∞';
     const LATEX_MATH_SYMBOL = '\\alpha\n\\beta\n\\gamma\n\\delta\n\\epsilon\n\\eta\n\\zeta\n\\theta\n\\iota\n\\kappa\n\\lambda\n\\mu\n\\nu\n\\xi\n\\omicron\n\\pi\n\\rho\n\\sigma\n\\tau\n\\upsilon\n\\phi\n\\chi\n\\psi\n\\omega\n\\sum\n\\int\n\\partial\n\\infty';
+
     /* ================= 内置规则组 ================= */
     const PRESETS = [
       {
         name: '去除"小红书"后缀',
         regex: XHS_SUFFIX,
         flags: 'g',
-        replacement: ''
+        replacement: '',
+        category: '内容清理',
       },
       {
         name: '去除段落前后的空白符',
         regex: '^[ \\t]+|[ \\t]+$',
         flags: 'gm',
-        replacement: ''
+        replacement: '',
+        category: '内容清理',
       },
       {
         name: '去除B站视频分享的字符串',
         regex: '-哔哩哔哩】',
         flags: 'g',
-        replacement: '】'
+        replacement: '】',
+        category: '内容清理',
       },
       {
         name: '去掉粉笔app逐字稿段落开头的空格',
@@ -788,6 +826,7 @@
         flags: 'g',
         replacement: '\\n\\n',
         unescape: true,
+        category: '内容清理',
       },
       {
         name: '清除连续多余的空行',
@@ -795,12 +834,14 @@
         flags: 'g',
         replacement: '\\n\\n',
         unescape: true,
+        category: '内容清理',
       },
       {
         name: '清除零宽字符',
         regex: '[\\u200B-\\u200D\\uFEFF]',
         flags: 'g',
-        replacement: ''
+        replacement: '',
+        category: '内容清理',
       },
       {
         name: 'CRLF转LF',
@@ -813,34 +854,39 @@
         name: '中英文之间自动加空格',
         regex: '([\\u4e00-\\u9fa5])([a-zA-Z0-9])\n([a-zA-Z0-9])([\\u4e00-\\u9fa5])',
         flags: 'g',
-        replacement: '$1 $2\n$1 $2'
+        replacement: '$1 $2\n$1 $2',
+        category: '排版优化',
       },
       {
         // 保守版：要求两侧都有空白；内部不含 $、不跨行；保护块级 $$
         name: '行内LaTeX公式空格清理(保守版)',
         regex: '(?<!\\$)\\$[ \\t]+([^$\\n]*?)[ \\t]+\\$(?!\\$)',
         flags: 'g',
-        replacement: '$$$1$$'
+        replacement: '$$$1$$',
+        category: '数学',
       },
       {
         // 单侧空格也清理（两条规则，替换均为一个字面 $），更为激进但不安全
         name: '行内LaTeX空格清理(含单侧)',
         regex: '(?<!\\$)\\$[ \\t]+(?=[^ \\t$\\n])\n(?<=[^ \\t$\\n])[ \\t]+\\$(?!\\$)',
         flags: 'g',
-        replacement: '$$\n$$'
+        replacement: '$$\n$$',
+        category: '数学',
       },
       {
         // unescape 必须为 false，否则 \times \neq \to \rho 会被转义破坏
         name: 'Unicode数学符号转LaTeX',
         regex: UNICODE_MATH_SYMBOL,
         flags: 'g',
-        replacement: LATEX_MATH_SYMBOL
+        replacement: LATEX_MATH_SYMBOL,
+        category: '数学',
       },
       {
         name: 'LaTeX转Unicode数学符号',
         regex: LATEX_MATH_SYMBOL,
         flags: 'g',
-        replacement: UNICODE_MATH_SYMBOL
+        replacement: UNICODE_MATH_SYMBOL,
+        category: '数学',
       },
       {
         name: 'slidev-math-videos',
@@ -1031,6 +1077,8 @@
             clearTimeout(old.timer);
           }
         }
+
+        app.provide('toast', toast);
 
         /* ---------- 规则组（三个模式共享） ---------- */
         const ruleGroups = ref([
