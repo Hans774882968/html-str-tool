@@ -623,13 +623,29 @@
             if (!groups[cat]) groups[cat] = [];
             groups[cat].push(p);
           });
-          return groups;
+
+          const sortedKeys = Object.keys(groups).sort((a, b) => {
+            if (a === '默认') return -1;
+            if (b === '默认') return 1;
+            return a.localeCompare(b, 'zh-Hans-CN');
+          });
+
+          const sortedGroups = {};
+          sortedKeys.forEach(key => {
+            sortedGroups[key] = groups[key];
+          });
+          return sortedGroups;
         }
       },
       methods: {
         add() {
           this.groups.push({ id: ++ruleIdCounter, regex: '', flags: 'g', replacement: '', unescape: false });
           this.toast('已添加空白规则组');
+        },
+        clear() {
+          if (this.groups.length === 0) return;
+          this.groups.length = 0;
+          this.toast('已清空所有规则组');
         },
         remove(i) {
           this.groups.splice(i, 1);
@@ -672,9 +688,14 @@
         <div class="mb-6">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-base font-bold text-foreground">{{ title }}</h2>
-            <button @click="add" class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm">
-              + 添加规则组
-            </button>
+            <div class="flex gap-2">
+              <button @click="clear" class="px-3 py-1.5 bg-muted text-muted-foreground rounded-md hover:bg-destructive/10 hover:text-destructive transition-all text-sm font-medium border border-border">
+                🗑️ 清空规则组
+              </button>
+              <button @click="add" class="px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-all text-sm font-medium shadow-sm">
+                + 添加规则组
+              </button>
+            </div>
           </div>
 
           <div class="mb-4 p-3 bg-accent/20 border border-border rounded-lg">
@@ -821,14 +842,6 @@
         category: '内容清理',
       },
       {
-        name: '去掉粉笔app逐字稿段落开头的空格',
-        regex: '\\n       ',
-        flags: 'g',
-        replacement: '\\n\\n',
-        unescape: true,
-        category: '内容清理',
-      },
-      {
         name: '清除连续多余的空行',
         regex: '\\n{3,}',
         flags: 'g',
@@ -842,6 +855,36 @@
         flags: 'g',
         replacement: '',
         category: '内容清理',
+      },
+      {
+        name: '去掉逐字稿段落开头的空格',
+        regex: '\\n       ',
+        flags: 'g',
+        replacement: '\\n\\n',
+        unescape: true,
+        category: '粉笔app',
+      },
+      {
+        name: '去掉“与题干不符，排除”',
+        regex: '与题干不符，排除。',
+        flags: 'g',
+        replacement: '',
+        category: '粉笔app',
+      },
+      {
+        name: '选择题分段',
+        regex: '\\nA项：\n\\nB项：\n\\nC项：\n\\nD项：\n\\nA、B两项：\n\\nA、C两项：\n\\nA、D两项：\n\\nB、C两项：\n\\nB、D两项：\n\\nC、D两项：\n\\nA、B、C三项：\n\\nA、B、D三项：\n\\nA、C、D三项：\n\\nB、C、D三项：',
+        flags: 'g',
+        replacement: '\\n\\nA项：\n\\n\\nB项：\n\\n\\nC项：\n\\n\\nD项：\n\\n\\nA、B两项：\n\\n\\nA、C两项：\n\\n\\nA、D两项：\n\\n\\nB、C两项：\n\\n\\nB、D两项：\n\\n\\nC、D两项：\n\\n\\nA、B、C三项：\n\\n\\nA、B、D三项：\n\\n\\nA、C、D三项：\n\\n\\nB、C、D三项：',
+        unescape: true,
+        category: '粉笔app',
+      },
+      {
+        name: '编号格式统一',
+        regex: '（(\\d+)）\n①\n②\n③\n④\n⑤\n⑥\n⑦\n⑧\n⑨\n⑩\n⑪\n⑫\n⑬\n⑭\n⑮\n⑯\n⑰\n⑱\n⑲\n⑳\n㉑\n㉒\n㉓\n㉔\n㉕\n㉖\n㉗\n㉘\n㉙\n㉚\n㉛\n㉜\n㉝\n㉞\n㉟\n㊱\n㊲\n㊳\n㊴\n㊵\n㊶\n㊷\n㊸\n㊹\n㊺\n㊻\n㊼\n㊽\n㊾\n㊿',
+        flags: 'g',
+        replacement: '$1. \n1. \n2. \n3. \n4. \n5. \n6. \n7. \n8. \n9. \n10. \n11. \n12. \n13. \n14. \n15. \n16. \n17. \n18. \n19. \n20. \n21. \n22. \n23. \n24. \n25. \n26. \n27. \n28. \n29. \n30. \n31. \n32. \n33. \n34. \n35. \n36. \n37. \n38. \n39. \n40. \n41. \n42. \n43. \n44. \n45. \n46. \n47. \n48. \n49. \n50. ',
+        category: '粉笔app',
       },
       {
         name: 'CRLF转LF',
@@ -894,6 +937,13 @@
         flags: 'g',
         replacement: 'Hans\na_(1)\na_(2)\na_(3)\nC(n, i)\nC(n, k)\na_(n)\nx_(n)\ny_(n)\n1/2\n1/3\n谢谢观看~'
       },
+      {
+        name: '本地绝对路径脱敏',
+        regex: '[A-Za-z]:\\\\Users\\\\[^\\\\]+|\/Users\/[^\/]+',
+        flags: 'g',
+        replacement: '<USER_DIR>',
+        category: '隐私'
+      }
     ];
 
     /* ================= 行级 Diff ================= */
